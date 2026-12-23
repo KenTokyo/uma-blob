@@ -1,0 +1,96 @@
+/**
+ * Every sound of the game, rendered with the Sound Studio engine (only computed sounds, no recordings).
+ *   node tools/sfx.mts <raw-folder>    → WAV per cue and take; then convert to public/audio/*.mp3
+ */
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+const engine = await import(join(homedir(), 'Documents/React Projects/soundstudio/packages/engine/src/index.ts'));
+const { render, writeWav } = engine;
+
+type L = Record<string, unknown>;
+const rnd = (k: number, a: number, b: number, salt = 1) => {
+  const x = Math.sin((k + 1) * 12.9898 * salt + salt * 78.233) * 43758.5453;
+  return a + (b - a) * (x - Math.floor(x));
+};
+const hz = (v: number) => `${Math.round(v)}Hz`;
+const ms = (v: number) => `${Math.round(v)}ms`;
+
+const thud = (from: number, to: number, decay: number, gain: string, at = '0ms'): L => ({ name: 'thud', role: 'sub', at, length: ms(decay * 2.6), source: { kick: hz(from), to: hz(to), drop: '55ms', decay: ms(decay), click: 0.2, drive: 0.4 }, gain });
+const wet = (size: number, force: number, gain: string, at = '0ms', len = 380): L => ({ name: 'wet', role: 'body', at, length: ms(len), source: { splash: size, force }, env: `punch 1ms ${ms(len * 0.8)}`, fx: [{ lowpass: '6kHz' }, { highpass: '120Hz' }], gain });
+const squelch = (size: number, time: number, gain: string, at = '0ms'): L => ({ name: 'squelch', role: 'body', at, length: ms(time * 1000 + 220), source: { suck: size, wet: 0.75, time: `${time}s` }, gain });
+const bubble = (pitch: number, gain: string, at = '0ms'): L => ({ name: 'bubble', role: 'sweetener', at, length: '220ms', source: { drip: 0, pitch: hz(pitch) }, gain });
+const glass = (freq: number, decay: number, gain: string, at = '0ms', body = 'glass'): L => ({ name: 'glass', role: 'sweetener', at, length: ms(decay * 900 + 100), source: { crystal: hz(freq), body, decay: `${decay}s` }, gain });
+const smack = (centre: number, len: number, gain: string, at = '0ms', drive = 0.6): L => ({ name: 'smack', role: 'transient', at, length: ms(len + 40), source: { noise: 'pink' }, env: `punch 0.6ms ${ms(len)}`, fx: [{ bandpass: hz(centre), q: 0.8 }, { drive, mode: 'tube' }], gain });
+const air = (a: number, b: number, c: number, len: number, gain: string, at = '0ms', peak = 0.45): L => ({ name: 'air', role: 'body', at, length: ms(len), source: { whoosh: `${hz(a)}->${hz(b)}->${hz(c)}`, q: 1.4, body: 0.4 }, env: `swell ${ms(len * peak)} 2.2`, gain });
+const grit = (density: number, centre: number, len: number, gain: string, at = '0ms'): L => ({ name: 'grit', role: 'body', at, length: ms(len), source: { crackle: `${density}->12`, grain: '2.5ms', bright: 0.4, spread: 0.6 }, env: `punch 2ms ${ms(len * 0.85)}`, fx: [{ bandpass: hz(centre), q: 0.6 }], gain });
+const rumble = (len: number, gain: string, at = '10ms'): L => ({ name: 'rumble', role: 'tail', at, length: ms(len), source: { rumble: '320Hz' }, env: { attack: '20ms', decay: ms(len * 0.7) }, fx: [{ highpass: '45Hz' }], gain });
+const stone = (size: number, gain: string, at = '0ms'): L => ({ name: 'stone', role: 'body', at, length: '420ms', source: { block: 'stone', size, hard: 0.7 }, gain });
+const hiss = (len: number, gain: string, at = '0ms', lp = 7000, hp = 250, attack = 1): L => ({ name: 'hiss', role: 'body', at, length: ms(len), source: { noise: 'pink', stereo: true }, env: { attack: ms(attack), decay: ms(len * 0.5), tail: { level: '-9dB', decay: ms(len * 0.9) } }, fx: [{ highpass: hz(hp) }, { lowpass: hz(lp) }, { drive: 0.35, mode: 'tube' }], gain });
+const deep = (len: number, gain: string, at = '0ms', attack = 30): L => ({ name: 'deep', role: 'sub', at, length: ms(len), source: { noise: 'brown' }, env: { attack: ms(attack), decay: ms(len * 0.75) }, fx: [{ lowpass: '140Hz', slope: 24 }, { drive: 0.4, mode: 'growl' }], gain });
+const room = (mix = 0.14, space = 'room'): L => ({ reverb: space, mix, lowcut: '180Hz' });
+const chime = (notes: number[], step: number, decay: number, gain: string, start = 0, body = 'glass') => notes.map((f, i) => glass(f, decay, gain, ms(start + i * step), body));
+
+// treasure: a warm bloom underneath, coins tumbling in, bells on top
+const bell = (freq: number, decay: number, gain: string, at = '0ms', body = 'bowl'): L => ({ name: 'bell', role: 'body', at, length: ms(decay * 900 + 200), source: { crystal: hz(freq), body, decay: `${decay}s` }, gain: `${parseFloat(gain) - 15}dB` });
+const coin = (freq: number, gain: string, at: string): L => ({ name: 'coin', role: 'transient', at, length: '260ms', source: { metal: hz(freq), set: 'plate', decay: '0.18s', count: 22, scatter: 0.3 }, env: 'punch 0.5ms 200ms', fx: [{ highpass: '900Hz' }], gain });
+const coins = (n: number, start: number, step: number, gain: string, salt = 3) => Array.from({ length: n }, (_, i) => coin(rnd(i, 1900, 3300, salt), gain, ms(start + i * step + rnd(i, 0, step * 0.4, salt + 2))));
+const swell = (len: number, peak: number, gain: string): L => ({ name: 'swell', role: 'sub', length: ms(len), source: { noise: 'brown', stereo: true }, env: { attack: ms(peak), decay: ms((len - peak) * 0.8) }, fx: [{ lowpass: '420Hz' }, { highpass: '48Hz' }, { drive: 0.45, mode: 'tube' }], gain });
+const dust = (len: number, at: string, gain: string, pitch = '3kHz'): L => ({ name: 'dust', role: 'sweetener', at, length: ms(len), source: { grains: 70, pitch }, env: { attack: '30ms', decay: ms(len * 0.7) }, gain });
+const bed = (len: number, at: string, gain: string, attack: number, lp = 8000, hp = 380): L => hiss(len, `${parseFloat(gain) + 5}dB`, at, lp, hp, attack);
+
+type Make = (k: number) => L;
+const R: Record<string, [number, string, Make]> = {
+  fall: [1, 'wusch', () => ({ name: 'Absturz', family: 'impact', length: '1.3s', layers: [air(2600, 900, 220, 1250, '0dB', '0ms', 0.85), { name: 'roar', role: 'body', length: '1.25s', source: { noise: 'brown', stereo: true }, env: 'swell 1.1s 2.6', fx: [{ lowpass: '300Hz->1.6kHz' }, { drive: 0.6, mode: 'growl' }], gain: '-4dB' }, { ...grit(60, 2400, 1200, '-12dB'), env: 'swell 1.05s 2' }], master: { style: 'cinematic' } })],
+  landing: [1, 'explosion', () => ({ name: 'Einschlag', family: 'explosion', length: '1.9s', layers: [thud(120, 34, 300, '-5dB'), smack(900, 160, '-5dB', '0ms', 0.8), hiss(1700, '-2dB', '8ms', 2600, 70), deep(1700, '-5dB'), grit(320, 1400, 900, '-9dB', '15ms'), stone(1.1, '-9dB'), wet(0.9, 0.9, '-13dB', '25ms', 600)], bus: [{ terrain: 3 }, room(0.16, 'canyon')], master: { style: 'cinematic' } })],
+  hop: [3, 'kreatur', (k) => ({ name: 'Hopser', family: 'foley', length: '260ms', layers: [squelch(rnd(k, 0.25, 0.38), 0.07, '0dB'), thud(rnd(k, 150, 190, 2), 70, 60, '-12dB'), smack(rnd(k, 500, 760, 3), 60, '-6dB')], master: { style: 'foley' } })],
+  tackle: [3, 'treffer', (k) => ({ name: 'Rammstoß', family: 'impact', length: '520ms', layers: [hiss(340, '0dB', '0ms', rnd(k, 3600, 5200), 140), thud(rnd(k, 150, 190), 50, 100, '-9dB'), smack(rnd(k, 800, 1200, 2), 100, '-2dB'), wet(rnd(k, 0.55, 0.7, 3), 0.9, '-6dB', '8ms', 320), squelch(0.55, 0.1, '-10dB', '30ms')], bus: [room(0.1)], master: { style: 'impact' } })],
+  snap: [3, 'klinge', (k) => ({ name: 'Scherenschnapp', family: 'weapon', length: '360ms', layers: [air(900, rnd(k, 3800, 4800), 1800, 90, '-9dB'), { name: 'clack', role: 'transient', at: '60ms', length: '150ms', source: { block: 'wood', size: 0.12, hard: 1 }, gain: '0dB' }, smack(rnd(k, 2600, 3600, 2), 34, '-4dB', '60ms', 0.9), { name: 'edge', role: 'sweetener', at: '62ms', length: '240ms', source: { metal: hz(rnd(k, 2100, 2800, 3)), set: 'bar', decay: '0.18s', count: 9 }, env: 'punch 0.4ms 160ms', gain: '-13dB' }, grit(240, 1800, 110, '-10dB', '66ms'), thud(170, 80, 50, '-10dB', '60ms')], master: { style: 'weapon' } })],
+  dive: [1, 'wusch', () => ({ name: 'Sturzflug', family: 'weapon', length: '620ms', layers: [air(300, 2600, 500, 560, '0dB'), air(2400, 6000, 3000, 340, '-11dB', '80ms'), grit(40, 3000, 420, '-17dB', '60ms')], master: { style: 'foley' } })],
+  slam: [1, 'explosion', () => ({ name: 'Panzerbeben', family: 'explosion', length: '1.5s', layers: [thud(110, 32, 220, '-5dB'), stone(1.25, '-8dB'), smack(600, 180, '-5dB', '0ms', 0.8), hiss(1350, '-2dB', '8ms', 2400, 80), deep(1300, '-6dB'), grit(260, 1100, 700, '-9dB', '20ms')], bus: [{ terrain: 2 }, room(0.16)], master: { style: 'cinematic' } })],
+  spit: [2, 'magie', (k) => ({ name: 'Sporenspuck', family: 'magic', length: '340ms', layers: [deep(260, '-9dB', '20ms'), squelch(0.3, 0.06, '-3dB'), bubble(rnd(k, 620, 820), '0dB', '45ms'), air(500, rnd(k, 1900, 2500, 2), 900, 220, '-7dB', '40ms', 0.25), thud(210, 90, 50, '-9dB', '40ms')], master: { style: 'foley' } })],
+  splash: [1, 'treffer', () => ({ name: 'Sporenplatzer', family: 'impact', length: '620ms', layers: [wet(0.7, 0.8, '0dB', '0ms', 560), thud(150, 55, 100, '-6dB'), bubble(480, '-8dB', '60ms'), grit(120, 2200, 240, '-13dB', '30ms')], bus: [room(0.1)], master: { style: 'impact' } })],
+  zap: [1, 'magie', () => ({ name: 'Fühlerblitz', family: 'magic', length: '560ms', layers: [deep(500, '-7dB'), hiss(480, '-12dB', '0ms', 9000, 1200), { name: 'arc', role: 'body', length: '430ms', source: { arc: '110Hz' }, env: 'punch 1ms 360ms', fx: [{ highpass: '300Hz' }], gain: '-1dB' }, { name: 'zing', role: 'transient', length: '240ms', source: { fm: '1.4kHz->340Hz', ratio: 1.41, index: 3 }, env: 'punch 0.5ms 200ms', gain: '-7dB' }, smack(4200, 40, '-6dB'), glass(1760, 0.4, '-15dB', '40ms', 'shard'), thud(140, 60, 80, '-10dB')], bus: [room(0.1)], master: { style: 'magic' } })],
+  hit: [3, 'treffer', (k) => ({ name: 'Treffer', family: 'impact', length: '300ms', layers: [hiss(240, '-1dB', '0ms', rnd(k, 5000, 8000), 320), smack(rnd(k, 1100, 1700), 70, '-2dB'), thud(rnd(k, 170, 220, 2), 80, 55, '-11dB'), wet(0.3, 0.7, '-9dB', '6ms', 200)], master: { style: 'impact' } })],
+  crit: [1, 'treffer', () => ({ name: 'Volltreffer', family: 'impact', length: '620ms', layers: [hiss(430, '0dB', '0ms', 9000, 200), thud(180, 48, 110, '-9dB'), smack(2400, 90, '-2dB', '0ms', 0.9), { name: 'ring', role: 'sweetener', length: '520ms', source: { metal: '1.5kHz', set: 'plate', decay: '0.35s', count: 18, scatter: 0.12 }, env: 'punch 0.5ms 380ms', gain: '-18dB' }, grit(200, 3000, 180, '-9dB', '10ms')], bus: [room(0.1)], master: { style: 'impact' } })],
+  pop: [3, 'kreatur', (k) => ({ name: 'Käfer platzt', family: 'impact', length: '620ms', layers: [hiss(260, '-3dB', '0ms', 7000, 500), bubble(rnd(k, 300, 460), '-5dB'), wet(rnd(k, 0.6, 0.8, 2), 0.85, '-3dB', '10ms', 480), thud(rnd(k, 190, 240, 3), 52, 100, '-9dB'), squelch(0.5, 0.12, '-7dB', '25ms'), grit(180, 1600, 200, '-11dB', '8ms'), { name: 'squeak', role: 'body', length: '170ms', source: { voice: `${Math.round(rnd(k, 520, 700, 4))}Hz->220Hz`, vowel: 'e->u' }, env: 'punch 4ms 140ms', gain: '-13dB' }], master: { style: 'creature' } })],
+  hurt: [2, 'treffer', (k) => ({ name: 'Blob getroffen', family: 'impact', length: '360ms', layers: [hiss(260, '-1dB', '0ms', rnd(k, 2600, 3600), 160), smack(rnd(k, 600, 900, 2), 110, '0dB'), thud(rnd(k, 140, 170), 60, 80, '-10dB'), squelch(0.45, 0.09, '-6dB'), wet(0.45, 0.6, '-8dB', '10ms', 220)], master: { style: 'impact' } })],
+  xp: [2, 'magie', (k) => ({ name: 'Erfahrung', family: 'ui', length: '1.1s', layers: [bed(980, '30ms', '-6dB', 110), deep(1000, '-3dB', '0ms', 120), swell(1000, 130, '-4dB'), thud(150, 70, 90, '-12dB', '80ms'), bell(k ? 392 : 330, 0.6, '-2dB', '40ms'), coin(k ? 2600 : 2250, '-9dB', '100ms'), coin(k ? 3300 : 2900, '-12dB', '170ms'), bell(k ? 1175 : 988, 0.4, '-13dB', '100ms', 'glass')], bus: [room(0.16, 'plate')], master: { style: 'magic' } })],
+  levelup: [1, 'magie', () => ({ name: 'Level-up', family: 'magic', length: '1.8s', layers: [bed(1300, '260ms', '-6dB', 90), deep(1500, '-4dB', '200ms', 160), swell(1700, 300, '0dB'), air(240, 1400, 2600, 420, '-15dB', '0ms', 0.85), thud(105, 44, 340, '-3dB', '280ms'), bell(196, 1.5, '-2dB', '280ms', 'warm'), ...[392, 494, 587, 784].map((f, i) => bell(f, 1.2, '-5dB', ms(280 + i * 75))), ...coins(11, 330, 62, '-16dB'), bell(1568, 0.8, '-17dB', '600ms', 'glass'), dust(900, '420ms', '-21dB')], bus: [room(0.22, 'hall')], master: { style: 'magic' } })],
+  reveal: [1, 'magie', () => ({ name: 'Karte öffnet', family: 'magic', length: '1.35s', layers: [bed(1150, '120ms', '-6dB', 90), deep(1200, '-4dB', '40ms', 130), swell(1300, 190, '-2dB'), air(300, 1800, 900, 230, '-12dB'), thud(120, 55, 160, '-6dB', '150ms'), bell(262, 0.9, '-2dB', '150ms'), bell(523, 0.7, '-7dB', '185ms'), ...coins(4, 160, 55, '-14dB', 7), dust(520, '190ms', '-22dB', '3.6kHz')], bus: [room(0.18, 'plate')], master: { style: 'magic' } })],
+  pick: [1, 'magie', () => ({ name: 'Wahl', family: 'ui', length: '1.4s', layers: [bed(1200, '45ms', '-6dB', 80), deep(1300, '-4dB', '0ms', 110), swell(1350, 140, '-2dB'), thud(125, 50, 200, '-3dB', '55ms'), bell(262, 1.0, '-2dB', '55ms', 'warm'), bell(392, 0.8, '-5dB', '90ms'), bell(659, 0.7, '-9dB', '125ms'), ...coins(6, 70, 48, '-13dB', 11), dust(500, '150ms', '-22dB')], bus: [room(0.18, 'plate')], master: { style: 'magic' } })],
+  grow: [1, 'kreatur', () => ({ name: 'Mutation wächst', family: 'magic', length: '1.4s', layers: [squelch(0.85, 0.5, '0dB'), squelch(0.5, 0.2, '-4dB', '380ms'), { name: 'stretch', role: 'body', length: '700ms', source: { voice: '90Hz->260Hz', vowel: 'u->a' }, env: 'swell 560ms 2', fx: [{ drive: 0.4 }], gain: '-9dB' }, { name: 'rise', role: 'sweetener', length: '800ms', source: { grains: 90, pitch: '600Hz->3kHz' }, env: 'swell 620ms 2', gain: '-12dB' }, thud(150, 40, 220, '-3dB', '650ms'), bubble(420, '-5dB', '650ms'), ...chime([784, 1175, 1568], 70, 0.8, '-9dB', 660)], bus: [room(0.14, 'plate')], master: { style: 'creature' } })],
+  heal: [1, 'magie', () => ({ name: 'Heilung', family: 'magic', length: '1.4s', layers: [deep(1200, '-7dB', '0ms', 200), hiss(1100, '-16dB', '0ms', 5000, 900, 260), ...chime([587, 740, 880, 1175], 110, 0.9, '-4dB', 0, 'bowl'), air(400, 1400, 2400, 700, '-13dB', '0ms', 0.6), bubble(700, '-9dB', '60ms'), bubble(950, '-11dB', '190ms'), glass(294, 1.2, '-8dB', '0ms', 'warm')], bus: [room(0.22, 'hall')], master: { style: 'magic' } })],
+  split: [1, 'kreatur', () => ({ name: 'Teilung', family: 'magic', length: '900ms', layers: [squelch(0.9, 0.32, '0dB'), wet(0.85, 0.9, '-5dB', '300ms', 480), thud(170, 45, 150, '-2dB', '300ms'), bubble(380, '-6dB', '330ms'), bubble(560, '-8dB', '390ms'), air(300, 2200, 700, 320, '-12dB', '260ms')], bus: [room(0.1)], master: { style: 'creature' } })],
+  merge: [1, 'kreatur', () => ({ name: 'Verschmelzen', family: 'magic', length: '800ms', layers: [{ ...squelch(0.7, 0.34, '0dB'), fx: [{ reverse: true }] }, air(1800, 600, 250, 380, '-9dB', '0ms', 0.8), thud(130, 48, 170, '-2dB', '350ms'), bubble(330, '-5dB', '360ms'), wet(0.6, 0.6, '-10dB', '350ms', 300)], master: { style: 'creature' } })],
+  crack: [1, 'treffer', () => ({ name: 'Meteorit knackt', family: 'impact', length: '620ms', layers: [hiss(300, '-9dB', '0ms', 8000, 300), stone(0.8, '0dB'), smack(2800, 45, '-3dB', '0ms', 0.9), grit(220, 2000, 260, '-6dB', '15ms'), thud(150, 55, 90, '-6dB'), glass(660, 0.4, '-16dB', '30ms', 'shard')], bus: [room(0.1)], master: { style: 'impact' } })],
+  burst: [1, 'explosion', () => ({ name: 'Meteorit platzt', family: 'explosion', length: '1.8s', layers: [hiss(900, '-12dB'), thud(140, 33, 300, '0dB'), smack(1500, 130, '-3dB', '0ms', 0.95), stone(1.0, '-4dB'), grit(380, 1700, 700, '-7dB', '10ms'), rumble(1500, '-8dB'), ...chime([880, 1319, 1760, 2349], 60, 1.0, '-12dB', 120, 'shard')], bus: [{ terrain: 3 }, room(0.14, 'canyon')], master: { style: 'impact' } })],
+  artefact: [1, 'magie', () => ({ name: 'Artefakt', family: 'magic', length: '1.8s', layers: [bed(1300, '280ms', '-6dB', 110), deep(1550, '-4dB', '220ms', 160), swell(1750, 320, '0dB'), air(200, 1500, 3000, 460, '-14dB', '0ms', 0.85), thud(95, 42, 380, '-3dB', '300ms'), bell(165, 1.6, '-1dB', '300ms', 'warm'), ...[330, 415, 494, 659, 831].map((f, i) => bell(f, 1.3, '-6dB', ms(300 + i * 90))), ...coins(8, 360, 80, '-17dB', 13), dust(1000, '460ms', '-20dB', '2.6kHz')], bus: [room(0.26, 'hall')], master: { style: 'magic' } })],
+  tap: [1, 'treffer', () => ({ name: 'Tippen', family: 'ui', length: '120ms', layers: [thud(160, 90, 40, '-9dB'), hiss(60, '-12dB', '0ms', 9000, 800), { name: 'tick', role: 'transient', length: '90ms', source: { block: 'wood', size: 0.08, hard: 0.7 }, gain: '0dB' }, bubble(1100, '-8dB')], master: { style: 'ui' } })],
+  enemyshot: [1, 'magie', () => ({ name: 'Gegnerschuss', family: 'magic', length: '300ms', layers: [bubble(340, '0dB'), air(1500, 800, 400, 260, '-8dB', '0ms', 0.2), squelch(0.25, 0.05, '-8dB')], master: { style: 'foley' } })],
+  swarm: [1, 'kreatur', () => ({ name: 'Schwarm', family: 'creature', length: '2s', layers: [hiss(1600, '-3dB', '150ms', 5000, 500, 500), { name: 'growl', role: 'body', length: '1.5s', source: { voice: '85Hz->55Hz', vowel: 'a->e', rough: 1 }, env: 'swell 700ms 1.6', fx: [{ drive: 0.7, mode: 'growl' }], gain: '-1dB' }, rumble(1800, '-6dB'), { name: 'war', role: 'transient', length: '900ms', source: { drum: '62Hz' }, gain: '-2dB' }, { name: 'war2', role: 'transient', at: '420ms', length: '900ms', source: { drum: '58Hz' }, gain: '-1dB' }, grit(90, 2600, 1300, '-14dB', '200ms')], bus: [room(0.18, 'canyon')], master: { style: 'creature' } })],
+  win: [1, 'magie', () => ({ name: 'Sieg', family: 'magic', length: '2.6s', layers: [bed(1900, '360ms', '-6dB', 120), deep(2000, '-4dB', '280ms', 200), swell(2400, 380, '0dB'), air(260, 1600, 3200, 440, '-14dB', '0ms', 0.9), ...[196, 262, 330].map((f, i) => ({ name: `p${i}`, role: 'body', at: ms(i * 120), length: '1.9s', source: { pluck: hz(f), decay: '1.6s', soft: 0.7 }, gain: '-14dB' })), thud(100, 42, 420, '-2dB', '380ms'), { name: 'd', role: 'transient', at: '380ms', length: '1s', source: { drum: '65Hz' }, gain: '-5dB' }, ...[392, 523, 659, 784].map((f, i) => bell(f, 1.8, '-5dB', ms(380 + i * 70))), ...coins(18, 420, 70, '-15dB', 17), dust(1500, '520ms', '-20dB')], bus: [room(0.26, 'hall')], master: { style: 'magic' } })],
+  lose: [1, 'kreatur', () => ({ name: 'Niederlage', family: 'magic', length: '2.2s', layers: [hiss(1500, '-13dB', '0ms', 2400, 300, 300), ...[392, 330, 262, 196].map((f, i) => ({ name: `p${i}`, role: 'body', at: ms(i * 260), length: '1.2s', source: { pluck: hz(f), decay: '1s', soft: 0.9 }, gain: '-2dB' })), squelch(0.8, 0.5, '-6dB'), thud(90, 35, 400, '-4dB', '780ms'), rumble(1200, '-11dB', '780ms')], bus: [room(0.2, 'hall')], master: { style: 'creature' } })],
+};
+
+const out = resolve(process.argv[2] ?? 'tools/.roh');
+const only = process.argv.slice(3);
+mkdirSync(out, { recursive: true });
+const list: string[] = [];
+let seed = 0;
+for (const [name, [takes, art, make]] of Object.entries(R)) {
+  seed += 17;
+  if (only.length && !only.includes(name)) continue;
+  for (let k = 0; k < takes; k++) {
+    const file = takes > 1 ? `${name}${k + 1}` : name;
+    try {
+      const r = render({ ...make(k), seed: seed + k }, { seed: seed + k });
+      writeWav(join(out, `${file}.wav`), r.audio, 16);
+      list.push(`${file} ${art}`);
+    } catch (e) {
+      console.error(file, (e as Error).message);
+      process.exitCode = 1;
+    }
+  }
+}
+console.log(list.join('\n'));

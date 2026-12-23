@@ -1,0 +1,12 @@
+{
+  "name": "spiel-kit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Der F2-Chat zu NoteTree für jedes Spiel: Verbindung, Gespräche, Hinweise, Einstellungen, Klänge, Sprache; dazu ein fertiges Panel ohne Framework.",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "files": ["src", "README.md"],
+  "sideEffects": ["*.css"]
+}

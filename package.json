@@ -1,0 +1,31 @@
+{
+  "name": "alienblob",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5930 --strictPort",
+    "build": "vite build",
+    "serve": "vite preview --host 127.0.0.1 --port 5930 --strictPort",
+    "typecheck": "tsc-rs -p tsconfig.json",
+    "check": "node tools/sim-check.mts && node tools/aliens-check.mts && node tools/lobby-check.mts && node tools/lobby-run.mts && node tools/seiten-check.mts && node tools/gm-run.mts && node tools/planeten-check.mts && node tools/encounters-check.mts && node tools/gm-begegnungen-check.mts",
+    "deploy": "node tools/deploy.mjs"
+  },
+  "dependencies": {
+    "@fontsource/fredoka": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "spiel-kit": "file:./vendor/spiel-kit",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "tsc-rs": "0.8.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "tsc-rs",
+      "esbuild"
+    ]
+  }
+}

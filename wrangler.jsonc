@@ -1,0 +1,6 @@
+// Nur Weiterleitung. Die Spiel-Brücke betreibt den Worker über umziehen.mjs --weiterleiten --worker.
+// Hier kein dist/ eintragen. Der Spielstand gehört auf die geschützte Seite.
+{
+  "name": "alienblob",
+  "compatibility_date": "2026-12-07"
+}

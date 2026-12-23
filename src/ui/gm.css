@@ -1,0 +1,224 @@
+/* The game master's area and its code sheet (src/ui/gm.ts). The room of the lobby: the dimmed world with a fine raster, glass frames with scan lines,
+   mint light. One base size (the font-size of the overlay, the same as the lobby's) and everything else in em, so the phone and a desk are the same
+   layout at another scale. In loops only transform and opacity move, and only while a sheet is open (tools/gm-run.mts keeps watch); the keyframes
+   (`lob-*`) are the lobby's own (src/ui/lobby.css). */
+
+.overlay.gm {
+  --mint: #7affd8;
+  --c: #7affd8;
+  display: block;
+  padding: 0;
+  background: none;
+  animation: none;
+  overflow: hidden;
+  font-size: 10px;
+  font-size: clamp(9.5px, min(2.67vw, calc((100dvh - var(--safe-t) - var(--safe-b)) * 0.0132)), 11.5px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.overlay.gm button { touch-action: manipulation; }
+.overlay.gm :focus-visible { outline: 2px solid #ffd35a; outline-offset: 2px; }
+.overlay.gm [hidden] { display: none; }
+
+/* ---- the room behind */
+.gm-bg {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 36%, rgba(60, 22, 88, 0.42) 0%, rgba(24, 7, 42, 0.74) 56%, rgba(12, 2, 24, 0.92) 100%);
+  animation: lob-fade 0.3s ease backwards;
+}
+.gm-bg::before {
+  content: ""; position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(140, 255, 226, 0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(140, 255, 226, 0.045) 1px, transparent 1px);
+  background-size: 4.4em 4.4em; background-position: center top;
+}
+.gm-bg::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 34%;
+  background: linear-gradient(180deg, transparent, rgba(150, 255, 230, 0.06) 55%, rgba(150, 255, 230, 0.12) 92%, transparent);
+  transform: translateY(-110%); animation: lob-scan 8s linear 0.8s infinite; will-change: transform;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gm-bg { -webkit-backdrop-filter: blur(4px) saturate(1.12); backdrop-filter: blur(4px) saturate(1.12); }
+}
+
+/* ---- shared pieces: the terminal line, the round symbol, the message, the buttons, the code field */
+.gm-console { display: flex; align-items: center; gap: 1em; min-height: 3.8em; padding: 0.4em 1.2em; border-radius: 1.8em 1.8em 1em 1em; background: rgba(8, 2, 20, 0.42); border: 1px solid rgba(160, 255, 232, 0.22); }
+.gm-leds { flex: none; display: flex; flex-direction: column; gap: 0.4em; }
+.gm-leds i { width: 0.8em; height: 0.8em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--l, #7affd8) 55%); box-shadow: 0 0 0.8em var(--l, #7affd8); animation: lob-led 3.7s steps(1, end) infinite; }
+.gm-leds i:nth-child(1) { --l: #7affd8; }
+.gm-leds i:nth-child(2) { --l: #ffd35a; animation-duration: 2.6s; animation-delay: -1.1s; }
+.gm-leds i:nth-child(3) { --l: #ff7ab0; animation-duration: 4.9s; animation-delay: -2.3s; }
+.gm-type { min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-weight: 600; font-size: 1.2em; line-height: 1.4; color: #aaffea; text-shadow: 0 0 0.7em rgba(122, 255, 216, 0.55); overflow-wrap: anywhere; }
+.gm-type b { opacity: 0.7; font-weight: 700; }
+.gm-caret { display: inline-block; width: 0.55em; height: 1em; margin-left: 0.2em; vertical-align: -0.12em; background: currentColor; animation: lob-blink 1s steps(1) infinite; }
+
+.gm-symbol {
+  flex: none; display: grid; place-items: center; width: 7.4em; height: 7.4em; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, rgba(200, 255, 240, 0.55), rgba(40, 110, 110, 0.6) 52%, rgba(20, 8, 46, 0.9));
+  border: 1.5px solid rgba(170, 255, 232, 0.75);
+  box-shadow: inset 0 -0.6em 1.2em rgba(20, 0, 30, 0.3), 0 0 1.8em rgba(122, 255, 216, 0.4);
+  animation: lob-rise 0.6s var(--spring) 0.2s backwards;
+}
+.gm-symbol .ico { width: 4.6em; height: 4.6em; }
+
+.gm-msg { min-height: 1.4em; font-size: 1.3em; font-weight: 600; line-height: 1.35; text-align: center; color: #dffff6; }
+.gm-msg[data-tone="bad"] { color: #ffb4c8; }
+.gm-msg[data-tone="good"] { color: #9dffc8; }
+
+.gm-code {
+  width: 100%; min-height: 2.3em; padding: 0.15em 0.5em; border-radius: 0.8em; text-align: center;
+  font-family: "Lilita One", Fredoka, sans-serif; font-size: 2.6em; letter-spacing: 0.35em; color: #fff;
+  background: rgba(8, 2, 20, 0.62); border: 1.5px solid rgba(160, 255, 232, 0.55);
+  box-shadow: inset 0 0.2em 0.6em rgba(0, 0, 0, 0.4), 0 0 1em rgba(122, 255, 216, 0.15);
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+}
+.gm-code:focus { border-color: #7affd8; box-shadow: inset 0 0.2em 0.6em rgba(0, 0, 0, 0.4), 0 0 1.2em rgba(122, 255, 216, 0.45); }
+.gm-code:disabled { opacity: 0.45; }
+.gm-code.nope, .gm-form.nope { animation: lob-nope 0.42s ease; }
+
+.gm-go, .gm-soft {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 4.6em; padding: 0 2em; border-radius: 999px;
+  font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.15em; font-weight: 400; line-height: 1; color: #fff; text-shadow: 0 2px 4px rgba(20, 4, 34, 0.6);
+  transition: transform 0.3s var(--spring), filter 0.2s;
+}
+.gm-go { font-size: 1.6em; min-height: 3.2em; background: linear-gradient(180deg, #8affd8, #2fc8a8 55%, #18806e); border: 2px solid rgba(230, 255, 248, 0.8); box-shadow: 0 0.5em 1.4em rgba(40, 200, 170, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.45); }
+.gm-soft { font-size: 1.6em; min-height: 3.2em; background: rgba(255, 255, 255, 0.1); border: 1.5px solid rgba(190, 255, 238, 0.55); }
+.gm-go:active, .gm-soft:active { transform: scale(0.95); }
+.gm-go:disabled { filter: grayscale(0.8) brightness(0.8); }
+
+/* ---- the code sheet: a small glass sheet in the middle of the room */
+.gm-room { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(var(--safe-t) + 1.4em) 1.2em calc(var(--safe-b) + 1.4em); overflow-y: auto; overscroll-behavior: contain; }
+.gm-sheet {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.1em; width: min(100%, 34em); padding: 1em 1.4em 1.6em; border-radius: 2.4em; overflow: hidden; text-align: center;
+  background: linear-gradient(180deg, rgba(42, 20, 78, 0.78), rgba(22, 8, 46, 0.88));
+  border: 1.5px solid rgba(160, 255, 232, 0.55);
+  box-shadow: 0 0 2.6em rgba(100, 255, 216, 0.22), inset 0 0 3em rgba(120, 255, 226, 0.07), 0 1em 2.4em rgba(14, 2, 24, 0.55);
+  animation: lob-on 0.5s var(--out) backwards;
+}
+.gm-sheet::after, .gm-card::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 2px, rgba(10, 0, 24, 0.13) 2px 3px); }
+.gm-sheet > * { position: relative; z-index: 1; }
+.gm-sheet .gm-console { align-self: stretch; }
+.gm-sheet h2 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 3em; line-height: 1; text-shadow: 0 2px 6px rgba(20, 4, 34, 0.75), 0 0 0.6em rgba(122, 255, 216, 0.35); }
+.gm-lead { font-size: 1.4em; font-weight: 500; line-height: 1.35; opacity: 0.9; }
+.gm-sheet .gm-code { max-width: 9em; }
+.gm-sheet.waiting .gm-symbol { filter: saturate(0.4) brightness(0.8); }
+.gm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9em; width: 100%; }
+.gm-actions > * { flex: 1 1 10em; }
+
+/* ---- the area: a page that scrolls, the way back sticks on top (the chat button waits in the top right corner on a phone, so the bar leaves room) */
+.gm-body {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none;
+}
+.gm-body::-webkit-scrollbar { display: none; }
+.gm-body > * { flex: none; width: 100%; max-width: 52em; }
+.gm-top {
+  position: sticky; top: 0; z-index: 6; display: flex; align-items: center;
+  padding: calc(var(--safe-t) + 1.2em) calc(env(safe-area-inset-right, 0px) + 128px) 1.2em calc(env(safe-area-inset-left, 0px) + 1.2em);
+  background: linear-gradient(180deg, rgba(14, 3, 28, 0.92) 62%, rgba(14, 3, 28, 0));
+}
+.gm-back, .gm-down {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; min-height: 4.6em; max-width: 100%; padding: 0 1.8em 0 1em; border-radius: 999px; color: #fff;
+  font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; line-height: 1; text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7);
+  background: radial-gradient(circle at 30% 20%, rgba(150, 255, 230, 0.32), rgba(40, 90, 100, 0.6) 58%, rgba(30, 8, 50, 0.84));
+  border: 1.5px solid rgba(170, 255, 232, 0.75);
+  box-shadow: 0 0.5em 1.4em rgba(20, 4, 32, 0.42), 0 0 1.2em rgba(122, 255, 216, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 0.3s var(--spring);
+  animation: lob-drop 0.6s var(--spring) 0.05s backwards;
+}
+.gm-back:active, .gm-down:active { transform: scale(0.94); }
+.gm-back-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.55em; }
+.gm-back-ico { flex: none; display: grid; place-items: center; width: 2.2em; height: 2.2em; }
+.gm-back-ico .lob-chev, .gm-chev .lob-chev { width: 2.2em; height: 2.2em; }
+.gm-key { display: none; margin-left: 0.2em; padding: 0.15em 0.55em 0.2em; border-radius: 0.5em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.1em; font-weight: 700; line-height: 1.1; color: #dffff6; background: rgba(8, 2, 20, 0.5); border: 1px solid rgba(160, 255, 232, 0.5); text-shadow: none; }
+.gm-down { align-self: center; width: min(100%, 26em); animation: lob-pop 0.55s var(--spring) 0.6s backwards; }
+.gm-down .gm-back-txt { font-size: 2em; }
+
+.gm-col { display: flex; flex-direction: column; gap: 1.4em; padding: 0 calc(env(safe-area-inset-right, 0px) + 1.2em) calc(var(--safe-b) + 2em) calc(env(safe-area-inset-left, 0px) + 1.2em); }
+
+/* the head: a glass frame with the terminal line, the symbol, the name and one sentence */
+.gm-card {
+  position: relative; display: flex; flex-direction: column; gap: 1.2em; padding: 1em 1em 1.4em; border-radius: 2.4em; overflow: hidden;
+  background: linear-gradient(180deg, rgba(48, 30, 90, 0.72), rgba(22, 8, 46, 0.84));
+  border: 1.5px solid rgba(160, 255, 232, 0.55);
+  box-shadow: 0 0 2.6em rgba(100, 255, 216, 0.2), inset 0 0 3em rgba(120, 255, 226, 0.07), 0 1em 2.4em rgba(14, 2, 24, 0.5);
+  animation: lob-on 0.6s var(--out) 0.1s backwards;
+}
+.gm-head { position: relative; z-index: 1; display: flex; align-items: center; gap: 1.2em; padding: 0 0.6em; }
+.gm-title { min-width: 0; display: flex; flex-direction: column; gap: 0.5em; }
+.gm-title h1 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 3em; line-height: 1; text-shadow: 0 2px 6px rgba(20, 4, 34, 0.75), 0 0 0.6em rgba(122, 255, 216, 0.35); }
+.gm-title p { font-size: 1.4em; font-weight: 500; line-height: 1.3; opacity: 0.92; }
+
+/* the controls: the Monster-Regler, and the dimmed place for what comes later (no button) */
+.gm-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1em; }
+.gm-tile, .gm-row, .gm-logout {
+  position: relative; display: flex; align-items: center; gap: 1em; min-width: 0; min-height: 6.4em; padding: 0.8em 1.2em 0.8em 0.8em; border-radius: 2em; text-align: left; color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 30%, rgba(46, 14, 70, 0.8)), rgba(34, 10, 56, 0.84) 72%);
+  border: 1.5px solid color-mix(in srgb, var(--c) 66%, transparent);
+  box-shadow: 0 0.5em 1.4em rgba(20, 4, 32, 0.4), 0 0 1.2em color-mix(in srgb, var(--c) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.3s var(--spring), border-color 0.2s;
+  animation: lob-pop 0.5s var(--spring) 0.3s backwards;
+}
+button.gm-tile:active, .gm-row:active, .gm-logout:active { transform: scale(0.96); }
+.gm-ico { flex: none; display: grid; place-items: center; width: 4.4em; height: 4.4em; border-radius: 50%; background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--c) 62%, #fff 28%), color-mix(in srgb, var(--c) 30%, rgba(30, 8, 50, 0.9)) 72%); box-shadow: inset 0 -0.3em 0.6em rgba(20, 0, 30, 0.3), 0 0 0.8em color-mix(in srgb, var(--c) 40%, transparent); }
+.gm-ico .ico { width: 2.9em; height: 2.9em; }
+.gm-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25em; }
+.gm-txt b { font-size: 1.65em; font-weight: 700; line-height: 1.1; color: color-mix(in srgb, var(--c) 18%, #fff); text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
+.gm-txt small { font-size: 1.2em; font-weight: 500; line-height: 1.25; opacity: 0.84; }
+.gm-chev { flex: none; display: grid; place-items: center; width: 2.4em; height: 2.4em; opacity: 0.85; transition: transform 0.3s var(--spring); }
+.gm-later { opacity: 0.55; filter: saturate(0.5); border-style: dashed; box-shadow: none; animation-delay: 0.38s; }
+
+.gm-panel { --c: #ffd35a; display: flex; flex-direction: column; gap: 1em; }
+.gm-row { width: 100%; animation-delay: 0.44s; }
+.gm-panel.open .gm-chev { transform: rotate(90deg); }
+.gm-form {
+  display: flex; flex-direction: column; gap: 1em; padding: 1.2em 1.2em 1.4em; border-radius: 2em;
+  background: rgba(8, 2, 20, 0.42); border: 1px solid rgba(255, 211, 90, 0.4);
+  animation: lob-pop 0.35s var(--spring) backwards;
+}
+.gm-form:not([hidden]) { display: flex; }
+.gm-field { display: flex; flex-direction: column; gap: 0.4em; }
+.gm-field span { font-size: 1.25em; font-weight: 600; opacity: 0.85; }
+.gm-field .gm-code { font-size: 2em; min-height: 2.2em; letter-spacing: 0.3em; }
+.gm-form .gm-go { align-self: center; width: min(100%, 22em); }
+
+.gm-logout { --c: #ff9ac0; align-self: center; justify-content: center; width: min(100%, 15em); min-height: 2.9em; padding: 0.25em 1.1em 0.25em 0.35em; gap: 0.6em; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.7em; animation-delay: 0.5s; }
+.gm-logout .gm-ico { width: 2.1em; height: 2.1em; }
+.gm-logout .gm-ico .ico { width: 1.4em; height: 1.4em; }
+
+.gm-note { display: flex; align-items: flex-start; gap: 0.8em; padding: 0.9em 1.3em 1em; border-radius: 1.6em; font-size: 1.25em; line-height: 1.35; background: rgba(8, 2, 20, 0.4); border: 1px solid rgba(160, 255, 232, 0.3); animation: lob-pop 0.5s var(--spring) 0.55s backwards; }
+.gm-note-dot { flex: none; width: 0.7em; height: 0.7em; margin-top: 0.4em; border-radius: 50%; background: #7affd8; box-shadow: 0 0 0.7em #7affd8; }
+
+/* ---- wide screens (a desk): bigger base, the two controls side by side */
+@media (min-width: 880px) and (min-height: 560px) {
+  .overlay.gm { font-size: 12.5px; font-size: clamp(11px, min(1.05vw, calc((100dvh - var(--safe-t) - var(--safe-b)) * 0.0152)), 14.5px); }
+  .gm-body > * { max-width: 70em; }
+  .gm-top { padding: calc(var(--safe-t) + 1.6em) calc(env(safe-area-inset-right, 0px) + 134px) 1.4em calc(env(safe-area-inset-left, 0px) + 2em); }
+  .gm-col { gap: 1.8em; padding: 0 calc(env(safe-area-inset-right, 0px) + 2em) calc(var(--safe-b) + 2.4em) calc(env(safe-area-inset-left, 0px) + 2em); }
+  .gm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em; }
+  .gm-tile { min-height: 8.4em; }
+  .gm-later { grid-column: 1 / -1; min-height: 6.4em; }
+  .gm-card { border-radius: 3em; padding: 1.2em 1.4em 1.6em; }
+  .gm-symbol { width: 8.4em; height: 8.4em; }
+  .gm-symbol .ico { width: 5.2em; height: 5.2em; }
+  .gm-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+  .gm-form[hidden] { display: none; }
+  .gm-form .gm-msg, .gm-form .gm-go { grid-column: 1 / -1; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gm-key { display: inline-block; }
+  button.gm-tile:hover, .gm-row:hover, .gm-logout:hover { transform: translateY(-0.2em); border-color: color-mix(in srgb, var(--c) 95%, #fff); }
+  .gm-back:hover, .gm-down:hover { transform: translateY(-0.12em); }
+  .gm-go:hover { filter: brightness(1.08); }
+}
+@media (min-width: 721px) and (pointer: fine) {
+  .gm-top { padding-right: calc(env(safe-area-inset-right, 0px) + 2em); }
+  .gm-col { padding-bottom: max(calc(var(--safe-b) + 2.4em), 100px); }
+}
+
+/* ---- the way out: the sheet fades; the lobby comes up under it in its quick build-up */
+.overlay.gm.leave { animation: lob-fade-out 0.26s ease forwards; }
+.overlay.gm.leave.swap { animation: lob-fade-out 0.2s ease forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay.gm *, .overlay.gm *::before, .overlay.gm *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
+}

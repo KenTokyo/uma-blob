@@ -1,0 +1,61 @@
+/* AlienBlob's look for the shared F2 chat (spiel-kit/dom): plum glass, round soft shapes, Lilita One for titles,
+   pink-gold glow like the level-up cards. Only variables and a few touches; the shapes come from the panel. */
+.sk-root.alienblob {
+  --sk-font: Fredoka, ui-rounded, system-ui, sans-serif;
+  --sk-display: 'Lilita One', Fredoka, sans-serif;
+  --sk-ink: #fff4ec;
+  --sk-muted: rgba(255, 232, 246, 0.78);
+  --sk-glass: linear-gradient(180deg, rgba(112, 48, 138, 0.74), rgba(48, 16, 70, 0.84));
+  --sk-glass-soft: rgba(255, 214, 242, 0.13);
+  --sk-line: rgba(255, 226, 244, 0.28);
+  --sk-accent: #ffd35a;
+  --sk-accent-ink: #3a1240;
+  --sk-spark: #ff6fb4;
+  --sk-good: #8dffb0;
+  --sk-bad: #ff8d9e;
+  --sk-mine: linear-gradient(160deg, rgba(255, 122, 200, 0.44), rgba(186, 64, 160, 0.4));
+  --sk-lead: rgba(255, 214, 242, 0.09);
+  --sk-field: rgba(24, 4, 38, 0.42);
+  --sk-close: #ffa9bb;
+  --sk-scrim: rgba(24, 4, 40, 0.34);
+  --sk-shadow: 0 20px 54px rgba(18, 2, 30, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -24px 60px rgba(255, 110, 200, 0.12);
+  --sk-spring: cubic-bezier(0.34, 1.7, 0.5, 1);
+  --sk-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* phone: on the right, below the area pill and its chips, above the damage list */
+  --sk-fab-top: calc(var(--safe-t, 0px) + 128px);
+  --sk-fab-bg: linear-gradient(180deg, rgba(255, 128, 196, 0.9), rgba(168, 58, 190, 0.86));
+  --sk-fab-shadow: 0 5px 0 rgba(104, 24, 104, 0.85), 0 12px 24px rgba(255, 80, 170, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.42);
+  font-weight: 500;
+}
+.sk-root.alienblob .sk-fab { color: #fff; border-color: rgba(255, 224, 244, 0.7); }
+.sk-root.alienblob .sk-fab .sk-sign { fill: rgba(255, 244, 236, 0.28); filter: drop-shadow(0 2px 3px rgba(60, 4, 60, 0.55)); }
+.sk-root.alienblob .sk-fab-label { font-family: 'Lilita One', Fredoka, sans-serif; font-weight: 400; font-size: 17px; }
+.sk-root.alienblob .sk-fab kbd { color: #fff; background: rgba(58, 12, 70, 0.4); border-color: rgba(255, 255, 255, 0.3); }
+.sk-root.alienblob .sk-fab:active { box-shadow: 0 2px 0 rgba(104, 24, 104, 0.85), 0 6px 14px rgba(255, 80, 170, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.42); }
+/* title screen, cards and menus: the button waits in the top corner, out of their way */
+#app:has(> .overlay) .sk-root.alienblob { --sk-fab-top: calc(var(--safe-t, 0px) + 12px); }
+/* mouse and keys: bottom right, where the corner is free */
+@media (min-width: 721px) and (pointer: fine) {
+  .sk-root.alienblob .sk-fab { top: auto; bottom: 18px; right: 18px; height: 52px; padding: 0 18px 0 16px; }
+  .sk-root.alienblob .sk-fab-label { font-size: 19px; }
+}
+.sk-root.alienblob .sk-title { font-size: 23px; letter-spacing: 0.01em; text-shadow: 0 2px 0 rgba(58, 18, 64, 0.85); }
+.sk-root.alienblob .sk-h { font-size: 20px; text-shadow: 0 2px 0 rgba(58, 18, 64, 0.85); }
+.sk-root.alienblob .sk-cta, .sk-root.alienblob .sk-send, .sk-root.alienblob .sk-shutter {
+  background: linear-gradient(180deg, #ffe58a, #ffb83d);
+  box-shadow: 0 5px 0 #b8611f, 0 10px 22px rgba(255, 150, 60, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.6);
+  font-weight: 700;
+}
+.sk-root.alienblob .sk-cta:active, .sk-root.alienblob .sk-send:active, .sk-root.alienblob .sk-shutter:active { translate: 0 3px; box-shadow: 0 2px 0 #b8611f, 0 6px 14px rgba(255, 150, 60, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.6); }
+.sk-root.alienblob .sk-send { margin-bottom: 3px; height: 43px; }
+@container (max-width: 400px) { .sk-root.alienblob .sk-send { width: 44px; } }
+.sk-root.alienblob .sk-talk.unread { box-shadow: 0 0 16px rgba(255, 211, 90, 0.28); }
+.sk-root.alienblob .sk-now { background: linear-gradient(160deg, rgba(255, 214, 242, 0.13), rgba(255, 214, 242, 0.04)); }
+.sk-root.alienblob .sk-now.fertig { border-color: rgba(141, 255, 176, 0.5); box-shadow: 0 0 22px rgba(141, 255, 176, 0.16); }
+.sk-root.alienblob .sk-now.fehler { border-color: rgba(255, 141, 158, 0.55); }
+.sk-root.alienblob .sk-toast { border-radius: 24px; }
+.sk-root.alienblob .sk-code span, .sk-root.alienblob .sk-newmark, .sk-root.alienblob .sk-stamp { font-family: 'Lilita One', sans-serif; font-weight: 400; }
+.sk-root.alienblob .sk-chip.sk-shoot .sk-sign, .sk-root.alienblob .sk-chip.sk-add .sk-sign { color: var(--sk-accent); }
+@media (max-width: 720px) {
+  .sk-root.alienblob .sk-panel { border-radius: 32px 32px 0 0; }
+}
