@@ -1,0 +1,72 @@
+/* Die GM-Seite „Artefakte“ (src/ui/gmartefakte.ts) auf gm.css, gmbegegnungen.css und gmseite.css: nur, was dort fehlt (Klassen ga-…).
+   Größen in em der Grundgröße des Overlays (Handy hochkant 375 px ≈ 39 em, nach Rand und Kartenpolster ≈ 34,5 em Inhalt).
+   Tippflächen mindestens 4,76 em der Grundgröße (wie gmbegegnungen.css). Die Matrix passt auf dem Handy in vier Spalten: Name + 3 × 4,9 em. */
+
+.overlay.gm-artefakte { --c: #ffd35a; }
+
+/* ---- die drei Karten */
+.ga-cards { display: flex; flex-direction: column; gap: 1.1em; min-width: 0; }
+.ga-card { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 12%, rgba(48, 30, 90, 0.72)), rgba(22, 8, 46, 0.88)); }
+.ga-head { display: flex; align-items: center; gap: 0.9em; min-height: 6.2em; padding: 0.9em 1em 0.6em 0.9em; }
+.ga-sym {
+  flex: none; display: grid; place-items: center; width: 4.8em; height: 4.8em; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--c) 45%, rgba(255, 255, 255, 0.2)), rgba(20, 4, 34, 0.8) 74%);
+  border: 1.5px solid color-mix(in srgb, var(--c) 75%, transparent); box-shadow: 0 0 1.1em color-mix(in srgb, var(--c) 40%, transparent);
+}
+.ga-sym svg { width: 3.4em; height: 3.4em; }
+
+/* die wirkliche Chance: groß, in der Farbe des Artefakts */
+.ga-real {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.2em 0.8em; padding: 0.7em 1em; border-radius: 1.4em;
+  background: color-mix(in srgb, var(--c) 12%, rgba(8, 2, 20, 0.55)); border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent);
+}
+.ga-real > span { display: flex; flex-direction: column; gap: 0.15em; font-size: 1.35em; font-weight: 700; line-height: 1.15; }
+.ga-real > span small { font-size: 0.82em; font-weight: 500; opacity: 0.75; }
+.ga-big { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 3.4em; line-height: 1; color: color-mix(in srgb, var(--c) 80%, #fff); text-shadow: 0 0 0.4em color-mix(in srgb, var(--c) 50%, transparent), 0 2px 4px rgba(20, 4, 34, 0.7); font-variant-numeric: tabular-nums; }
+.ga-formel { grid-column: 1 / -1; font-size: 1.15em; font-weight: 600; opacity: 0.8; }
+
+/* die beiden Regler: untereinander auf dem Handy, nebeneinander, wenn je 26 em Platz sind */
+.ga-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(26em, 1fr)); gap: 1.1em; }
+.ga-worte, .ga-echt { font-style: normal; font-size: 1.2em; font-weight: 600; color: #ffe9a8; }
+.ga-echt { color: color-mix(in srgb, var(--c) 55%, #fff); }
+
+/* die Seltenheit als Auswahlliste: höchstens so breit wie zwei Regler-Spalten */
+.ga-rar { max-width: 40em; }
+
+.ga-planets { display: grid; grid-template-columns: repeat(auto-fill, minmax(15em, 1fr)); gap: 0.5em; }
+.ga-dot { display: inline-block; width: 0.85em; height: 0.85em; margin-right: 0.4em; vertical-align: 0.02em; border-radius: 50%; background: var(--g, #fff); box-shadow: 0 0 0.5em var(--g, #fff); }
+
+/* ---- die Matrix Planet × Artefakt */
+.ga-mtitle { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.9em; line-height: 1.1; text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
+.ga-mcard { --c: #ffd35a; }
+.ga-matrix { display: flex; flex-direction: column; gap: 0.45em; min-width: 0; }
+.ga-mrow { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 4.9em); align-items: center; gap: 0.45em; min-width: 0; }
+.ga-mhead { padding-bottom: 0.2em; border-bottom: 1px solid rgba(160, 255, 232, 0.25); }
+.ga-mhead > .ga-mname { font-size: 1.2em; font-weight: 700; opacity: 0.75; }
+.ga-mico { display: grid; place-items: center; height: 3.6em; }
+.ga-mico svg { width: 2.9em; height: 2.9em; filter: drop-shadow(0 0 0.35em color-mix(in srgb, var(--c) 60%, transparent)); }
+.ga-mname { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
+.ga-mname b { font-size: 1.4em; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.ga-mrow > .ga-mname .ga-dot { background: var(--g); box-shadow: 0 0 0.5em var(--g); }
+.ga-count { font-size: 1.05em; font-weight: 500; line-height: 1.25; opacity: 0.78; overflow-wrap: anywhere; }
+.ga-mrow.leer .ga-mname b { color: #ffb8cc; }
+.ga-cell {
+  display: grid; place-items: center; width: 100%; height: 4.9em; border-radius: 1.1em;
+  background: rgba(8, 2, 20, 0.4); border: 1.5px dashed color-mix(in srgb, var(--c) 45%, transparent);
+  transition: transform 0.25s var(--spring), background 0.2s, border-color 0.2s;
+}
+.ga-cell:active { transform: scale(0.92); }
+.ga-cell.on { border-style: solid; border-color: color-mix(in srgb, var(--c) 85%, #fff); background: color-mix(in srgb, var(--c) 24%, rgba(8, 2, 20, 0.5)); box-shadow: 0 0 0.9em color-mix(in srgb, var(--c) 35%, transparent); }
+.ga-tick { position: relative; width: 2.3em; height: 2.3em; border-radius: 0.6em; border: 2px solid rgba(255, 255, 255, 0.45); background: rgba(8, 2, 20, 0.5); }
+.ga-cell.on .ga-tick { border-color: #fff; background: color-mix(in srgb, var(--c) 85%, #fff); }
+.ga-cell.on .ga-tick::after { content: ""; position: absolute; left: 0.62em; top: 0.22em; width: 0.6em; height: 1.1em; border: solid #2a0c38; border-width: 0 0.28em 0.28em 0; transform: rotate(42deg); }
+
+@media (min-width: 640px) {
+  .ga-mrow { grid-template-columns: minmax(0, 1fr) repeat(3, 6.4em); }
+}
+@media (min-width: 880px) and (min-height: 560px) {
+  .ga-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(30em, 1fr)); align-items: start; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .ga-cell:hover { border-color: #fff; }
+}

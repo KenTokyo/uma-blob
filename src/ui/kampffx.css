@@ -1,0 +1,2 @@
+/* Gespräch 10, Schritt 3 (src/gfx/kampffx.ts): a blow the shield took whole – golden, not red */
+.num.taken.shielded { color: #ffe6a0; filter: drop-shadow(0 0 6px rgba(255, 210, 110, 0.85)); }

@@ -1,0 +1,149 @@
+/* Die GM-Seite „Stationen“ (src/ui/gmstationen.ts) auf gm.css, gmbegegnungen.css und gmseite.css: nur, was dort fehlt.
+   Größen in em der Grundgröße des Overlays; Knöpfe haben große Trefferflächen, Textfelder ≥ 16 px.
+   Handy hochkant: eine Spalte, Rechner: zwei Spalten; nichts überlappt oder wird abgeschnitten; keine Dauerschleife. */
+
+.overlay.gm-beg .gmsta-pgroup { display: flex; flex-direction: column; gap: 0.8em; min-width: 0; }
+.gmsta-offplanet > .gmsta-phead { border-style: dashed; opacity: 0.9; }
+.gmsta-phead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8em; min-width: 0; padding: 1em 1em 1.1em; border-radius: 2em; border-color: color-mix(in srgb, var(--c, #7affd8) 45%, transparent); background: linear-gradient(180deg, rgba(48, 30, 90, 0.62), rgba(22, 8, 46, 0.78)); }
+.gmsta-ball { flex: none; display: block; width: 4.2em; height: 4.2em; border-radius: 50%; }
+.gmsta-ptxt, .gmsta-etxt { flex: 1 1 14em; min-width: 0; display: flex; flex-direction: column; gap: 0.25em; }
+.gmsta-ptxt h2, .gmsta-etxt h2 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.9em; line-height: 1.1; overflow-wrap: anywhere; color: color-mix(in srgb, var(--c, #7affd8) 18%, #fff); text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
+.gmsta-ptxt small, .gmsta-etxt small { font-size: 1.18em; font-weight: 500; line-height: 1.3; opacity: 0.85; overflow-wrap: anywhere; }
+
+/* ---- Aktionen (Planeten, Stationen, Editor) */
+.gmsta-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em; min-width: 0; }
+.gmsta-pacts { width: 100%; }
+.gmsta-edacts { padding: 0 0.3em; }
+.gmsta-mini { flex: 1 1 auto; min-width: 0; min-height: 4.1em; padding: 0.15em 0.75em; font-size: 1.12em; line-height: 1.15; overflow-wrap: anywhere; }
+.gmsta-mini:disabled { pointer-events: none; }
+.gmsta-danger { color: #ffd0dc; border-color: rgba(255, 140, 170, 0.6); background: rgba(255, 90, 140, 0.08); }
+.gmsta-apply { color: #102a24; border-color: #dffff6; background: linear-gradient(180deg, #b0ffe6, #4fd6b0); font-weight: 700; }
+.gmsta-apply:disabled { opacity: 0.4; }
+
+/* ---- Planetenliste / Stationskarten */
+.gmsta-addbox { display: flex; flex-direction: column; gap: 0.8em; padding: 1.1em 1.1em 1.3em; min-width: 0; }
+.gmsta-addbox h4 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.7em; line-height: 1.1; color: #bfffee; }
+.gmsta-rename { display: flex; flex-direction: column; gap: 0.8em; padding: 0.8em; min-width: 0; }
+.gmsta-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8em; min-width: 0; }
+.gmsta-station { --c: #7affd8; display: flex; flex-direction: column; min-width: 0; padding: 0; text-align: left; color: #fff; border-color: color-mix(in srgb, var(--c) 45%, transparent); transition: transform 0.25s var(--spring), border-color 0.2s, box-shadow 0.2s; }
+.gmsta-station:active { transform: scale(0.98); }
+.gmsta-station.gmsta-mod { border-color: rgba(255, 211, 90, 0.75); box-shadow: 0 0 1.2em rgba(255, 211, 90, 0.16); }
+.gmsta-station.gmsta-off { border-style: dashed; border-color: rgba(190, 200, 230, 0.45); background: linear-gradient(180deg, rgba(30, 20, 52, 0.52), rgba(14, 8, 28, 0.68)); }
+.gmsta-open { display: flex; flex-direction: column; gap: 0.4em; width: 100%; min-width: 0; padding: 0.9em 1em 0.65em; text-align: left; color: inherit; background: transparent; border: 0; border-radius: 1.9em 1.9em 0 0; cursor: pointer; }
+.gmsta-shead { display: flex; align-items: center; gap: 0.5em; min-width: 0; flex-wrap: wrap; }
+.gmsta-snum { flex: none; display: grid; place-items: center; width: 2.2em; height: 2.2em; border-radius: 50%; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.45em; line-height: 1; color: var(--c); background: rgba(8, 2, 20, 0.62); border: 1px solid color-mix(in srgb, var(--c) 65%, transparent); }
+.gmsta-splanet { min-width: 0; font-size: 1.2em; font-weight: 700; color: #aaffea; }
+.gmsta-soff { display: inline-flex; align-items: center; padding: 0.15em 0.6em; border-radius: 999px; font-size: 1.1em; font-weight: 700; color: #d8d4ec; background: rgba(8, 2, 20, 0.5); border: 1px dashed rgba(190, 200, 230, 0.5); }
+.gmsta-styp { flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 0.35em; padding: 0.2em 0.65em 0.2em 0.45em; border-radius: 999px; font-size: 1.1em; font-weight: 600; color: color-mix(in srgb, var(--c) 25%, #fff); background: rgba(8, 2, 20, 0.5); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.gmsta-styp .st-ico { display: block; width: 1.45em; height: 1.45em; color: var(--c); }
+.gmsta-sname { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.75em; line-height: 1.08; overflow-wrap: anywhere; color: #fff; text-shadow: 0 2px 4px rgba(20, 4, 34, 0.65); }
+.gmsta-smeta { display: block; font-size: 1.15em; font-weight: 500; line-height: 1.3; opacity: 0.82; overflow-wrap: anywhere; }
+.gmsta-stags { display: flex; flex-wrap: wrap; gap: 0.35em; margin-top: 0.15em; }
+.gmsta-stags i { font-style: normal; font-size: 1.08em; font-weight: 600; padding: 0.15em 0.65em; border-radius: 999px; background: rgba(8, 2, 20, 0.45); border: 1px solid rgba(160, 255, 232, 0.32); }
+.gmsta-mod .gmsta-stags i:nth-last-child(2) { color: #ffe9a8; border-color: rgba(255, 211, 90, 0.65); }
+.gmsta-cardacts { display: flex; flex-wrap: wrap; gap: 0.35em; padding: 0.15em 0.8em 0.8em; }
+.gmsta-addstation { margin-top: 0.1em; }
+.gmsta-offwrap { display: flex; flex-direction: column; gap: 0.6em; margin-top: 0.2em; padding-top: 0.7em; border-top: 1px dashed rgba(190, 200, 230, 0.3); min-width: 0; }
+.gmsta-offwrap h4 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.55em; line-height: 1.1; color: #d8d4ec; }
+.gmsta-offwrap h4 small { font-family: Fredoka, sans-serif; font-weight: 500; font-size: 0.68em; opacity: 0.8; }
+.gmsta-offgrid { opacity: 0.92; }
+.gmsta-empty { padding: 0.9em 1em; border-radius: 1.2em; font-size: 1.25em; font-weight: 600; line-height: 1.35; color: #ffe9a8; background: rgba(255, 211, 90, 0.08); border: 1px dashed rgba(255, 211, 90, 0.45); }
+
+/* ---- Editor einer Station */
+.gmsta-phead.gb-card { padding-bottom: 1.1em; }
+.gmsta-back { align-self: flex-start; }
+.gmsta-etitle { display: flex; align-items: center; gap: 0.9em; min-width: 0; width: 100%; }
+.gmsta-lead { padding: 0 0.4em; }
+.gmsta-box { display: flex; flex-direction: column; gap: 0.9em; padding: 1.1em 1.1em 1.3em; min-width: 0; }
+.gmsta-box h4 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.75em; line-height: 1.1; color: color-mix(in srgb, var(--c, #7affd8) 25%, #fff); text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
+.gmsta-box h4 small { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 0.68em; opacity: 0.7; }
+.gmsta-hinweis { padding: 0.55em 0.8em; border-radius: 1em; font-size: 1.25em; font-weight: 600; line-height: 1.3; color: #dffff6; background: rgba(122, 255, 216, 0.1); border: 1px solid rgba(122, 255, 216, 0.4); }
+.gmsta-foes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8em; min-width: 0; }
+.gmsta-foe { display: flex; flex-direction: column; gap: 0.75em; padding: 0.8em; min-width: 0; }
+.gmsta-foe-head { display: flex; align-items: center; justify-content: space-between; gap: 0.7em; flex-wrap: wrap; }
+.gmsta-foe-head b { font-size: 1.3em; font-weight: 700; color: #aaffea; }
+.gmsta-del { min-height: 4em; font-size: 1.2em; color: #ffd0dc; border-color: rgba(255, 140, 170, 0.6); }
+.gmsta-foe-nums { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.7em 1.2em; min-width: 0; }
+.gmsta-add { margin-top: 0.1em; }
+.gmsta-sum { font-size: 1.18em; font-weight: 600; line-height: 1.3; color: #ffe9a8; }
+.gmsta-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(26em, 100%), 1fr)); gap: 1em 1.4em; min-width: 0; }
+.gmsta-reset { gap: 0.8em; border-color: rgba(255, 140, 170, 0.4); }
+.gmsta-state { display: flex; align-items: center; min-width: 0; }
+
+/* ---- Wellen, Mutationen, Artefakte */
+.gmsta-waves { display: flex; flex-direction: column; gap: 0.7em; min-width: 0; }
+.gmsta-wave { display: flex; flex-direction: column; gap: 0.7em; padding: 0.8em; min-width: 0; }
+.gmsta-wave-own { border-color: rgba(255, 211, 90, 0.55); }
+.gmsta-wave-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5em 0.8em; min-width: 0; }
+.gmsta-wave-head > div { flex: 1 1 12em; min-width: 0; display: flex; flex-direction: column; gap: 0.15em; }
+.gmsta-wave-head b { font-size: 1.35em; font-weight: 700; color: #aaffea; }
+.gmsta-wave-head small { font-size: 1.08em; font-weight: 500; line-height: 1.3; opacity: 0.82; overflow-wrap: anywhere; }
+.gmsta-wave-edit { display: flex; flex-direction: column; gap: 0.75em; min-width: 0; }
+.gmsta-wave-foe { display: flex; flex-direction: column; gap: 0.7em; padding: 0.7em; min-width: 0; }
+.gmsta-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12em, 100%), 1fr)); gap: 0.55em; min-width: 0; }
+.gmsta-checks-arts { grid-template-columns: repeat(auto-fill, minmax(min(14em, 100%), 1fr)); }
+.gmsta-checks .gb-check { min-height: 4.6em; padding: 0.45em 0.7em 0.45em 0.55em; }
+.gmsta-checks .gb-check b { font-size: 1.18em; }
+
+/* ---- Vorschau und Warnungen */
+.gmsta-warnbox { border-color: rgba(255, 211, 90, 0.5); background: linear-gradient(180deg, rgba(52, 34, 74, 0.58), rgba(22, 10, 38, 0.72)); }
+.gmsta-warn-list { display: flex; flex-direction: column; gap: 0.45em; margin: 0; padding: 0; list-style: none; }
+.gmsta-warn-item { padding: 0.55em 0.8em; border-radius: 1em; font-size: 1.2em; font-weight: 600; line-height: 1.32; color: #ffe9b8; background: rgba(255, 180, 80, 0.1); border: 1px solid rgba(255, 180, 80, 0.45); overflow-wrap: anywhere; }
+.gmsta-warn-item[data-schwer="fehler"] { color: #ffd0dc; background: rgba(255, 90, 140, 0.12); border-color: rgba(255, 140, 170, 0.65); }
+.gmsta-warn-empty { font-size: 1.22em; font-weight: 600; line-height: 1.35; color: #bfffee; }
+.gmsta-prev-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9em; min-width: 0; }
+.gmsta-prev-planet { display: flex; flex-direction: column; gap: 0.7em; padding: 1em 1.1em 1.2em; min-width: 0; }
+.gmsta-prev-phead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25em 0.8em; min-width: 0; }
+.gmsta-prev-phead h3 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.65em; line-height: 1.1; color: color-mix(in srgb, var(--c, #7affd8) 22%, #fff); overflow-wrap: anywhere; }
+.gmsta-prev-phead small { font-size: 1.1em; font-weight: 500; line-height: 1.3; opacity: 0.82; }
+.gmsta-prev-list { display: flex; flex-direction: column; gap: 0.6em; min-width: 0; }
+.gmsta-prev-station { display: flex; flex-direction: column; gap: 0.35em; padding: 0.75em 0.85em; min-width: 0; border-color: color-mix(in srgb, var(--c, #7affd8) 38%, transparent); }
+.gmsta-prev-boss { border-color: rgba(255, 138, 90, 0.7); box-shadow: 0 0 1em rgba(255, 138, 90, 0.15); }
+.gmsta-prev-shead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3em 0.6em; min-width: 0; }
+.gmsta-prev-shead b { font-size: 1.3em; font-weight: 700; line-height: 1.25; color: #fff; overflow-wrap: anywhere; }
+.gmsta-boss-badge { font-style: normal; font-size: 1.05em; font-weight: 700; padding: 0.15em 0.6em; border-radius: 999px; color: #2a1208; background: linear-gradient(180deg, #ffd0a8, #ff8a5a); }
+.gmsta-prev-meta { font-size: 1.1em; font-weight: 500; line-height: 1.3; opacity: 0.82; overflow-wrap: anywhere; }
+.gmsta-prev-encs { display: flex; flex-direction: column; gap: 0.35em; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.gmsta-prev-enc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15em 0.5em; padding: 0.4em 0.6em; border-radius: 0.9em; font-size: 1.08em; font-weight: 500; line-height: 1.3; background: rgba(122, 255, 216, 0.07); border: 1px solid rgba(122, 255, 216, 0.25); overflow-wrap: anywhere; }
+.gmsta-prev-enc b { font-weight: 700; color: #ffe9b8; }
+.gmsta-prev-enc span { opacity: 0.9; }
+.gmsta-prev-none { font-size: 1.08em; font-weight: 500; line-height: 1.3; opacity: 0.65; }
+
+/* ---- Bestätigungsdialog mit Verknüpfungen */
+.gmsta-del-list { display: flex; flex-direction: column; gap: 0.35em; margin: 0.2em 0 0; padding-left: 1.15em; max-height: 42vh; overflow: auto; font-size: 1.16em; font-weight: 500; line-height: 1.35; text-align: left; color: #fff; overflow-wrap: anywhere; }
+.gmsta-del-list ul { margin: 0.25em 0 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 0.2em; font-size: 0.95em; }
+
+/* ---- Übernehmen / Entwurf */
+.gmsta-applyrow { display: flex; flex-wrap: wrap; gap: 0.55em; min-width: 0; }
+.gmsta-applyrow > .gb-btn { flex: 1 1 9em; }
+.gb-store .gmsta-applyrow { margin-bottom: 0.55em; }
+
+/* ---- ab Rechner: zwei Spalten für Stationen und Vorschau, Editor bleibt angenehm breit */
+@media (min-width: 880px) and (min-height: 560px) {
+  .gmsta-grid { grid-template-columns: repeat(auto-fill, minmax(min(30em, 100%), 1fr)); gap: 1em; }
+  .gmsta-foes { grid-template-columns: repeat(auto-fill, minmax(min(28em, 100%), 1fr)); }
+  .gmsta-foe-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gmsta-prev-wrap { grid-template-columns: repeat(auto-fill, minmax(min(30em, 100%), 1fr)); gap: 1em; }
+  .gmsta-phead { padding: 1.2em 1.3em 1.3em; }
+  .gmsta-mini { flex: 0 1 auto; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gmsta-station:hover { transform: translateY(-0.16em); border-color: color-mix(in srgb, var(--c) 85%, #fff); }
+  .gmsta-mini:hover, .gmsta-del:hover { border-color: #fff; }
+}
+
+/* Fassung 62: Mini-Globus im GM-Entwurf – Stationen per Ziehen auf Breite/Länge legen */
+.gmsta-globe { position: relative; width: min(19em, 100%); aspect-ratio: 1; margin: 0.2em auto 0.1em; border-radius: 50%; background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--c, #7affd8) 34%, #fff 10%), color-mix(in srgb, var(--c, #7affd8) 26%, #1a0b32) 58%, #0c0420 100%); border: 1.5px solid color-mix(in srgb, var(--c, #7affd8) 55%, transparent); box-shadow: 0 0.5em 1.4em rgba(8, 2, 20, 0.55), inset 0 -1.2em 2em rgba(0, 0, 0, 0.35); overflow: hidden; }
+.gmsta-globe-disc { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: repeating-linear-gradient(0deg, transparent 0 24.6%, rgba(255, 255, 255, 0.14) 24.8% 25.2%), repeating-linear-gradient(90deg, transparent 0 24.6%, rgba(255, 255, 255, 0.14) 24.8% 25.2%); }
+.gmsta-gpin { position: absolute; translate: -50% -50%; width: 2.3em; height: 2.3em; display: grid; place-items: center; border-radius: 50%; font: inherit; font-size: 0.95em; font-weight: 700; color: #fff; background: color-mix(in srgb, var(--c, #7affd8) 42%, #1a0b32); border: 1.5px solid color-mix(in srgb, var(--c, #7affd8) 78%, #fff 10%); box-shadow: 0 0.2em 0.6em rgba(8, 2, 20, 0.5); cursor: grab; touch-action: none; }
+.gmsta-gpin:active { cursor: grabbing; scale: 1.12; }
+
+/* Fassung 64: GM-Einstellungen der Globus-Nahansicht */
+.gmsta-globset { display: flex; flex-direction: column; gap: 0.55em; padding: 0.9em 1em 1em; }
+.gmsta-globset h4 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.5em; line-height: 1.1; color: #bfffee; margin: 0; }
+.gmsta-gset-row { display: grid; grid-template-columns: minmax(7.5em, auto) minmax(0, 1fr) auto auto; align-items: center; gap: 0.5em; font-size: 1em; }
+.gmsta-gset-row input[type="range"] { width: 100%; accent-color: #7affd8; }
+.gmsta-gset-row output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: #fff3b0; }
+.gmsta-gset-row small { opacity: 0.65; }
+.gmsta-gset-check { display: inline-flex; align-items: center; gap: 0.45em; font-size: 1em; }
+.gmsta-gset-check input { width: 1.15em; height: 1.15em; accent-color: #7affd8; }

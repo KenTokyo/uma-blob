@@ -1,0 +1,100 @@
+/* GM-Seite „NPCs“ (src/ui/gmnpc.ts): NPC-Katalog und Begegnungs-Editor auf gmseite/gmbegegnungen.
+   Handy zuerst (375 × 667 hochkant), Rechner zweispaltig; Trefferflächen groß, Textfelder ≥ 16 px, nichts überlappt oder wird abgeschnitten. */
+
+.gb-pane .gmnp-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8em; min-width: 0; }
+.gmnp-addbox { display: flex; flex-direction: column; gap: 0.75em; padding: 1em 1.05em 1.15em; min-width: 0; }
+.gmnp-addbox h4 { margin: 0; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.65em; line-height: 1.1; color: #ffe9b8; }
+.gmnp-addbox-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.6em 0.9em; padding: 0.7em 0.9em; border-radius: 1.4em; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(160, 255, 232, 0.22); }
+.gmnp-addrow { display: flex; flex-wrap: wrap; gap: 0.5em; min-width: 0; }
+.gmnp-addrow > .gb-btn { flex: 1 1 8em; }
+.gmnp-empty { padding: 0.9em 1em; border-radius: 1.2em; font-size: 1.22em; font-weight: 600; line-height: 1.35; color: #ffe9a8; background: rgba(255, 211, 90, 0.08); border: 1px dashed rgba(255, 211, 90, 0.45); }
+
+/* ---- Karten (NPC und Begegnung) */
+.gmnp-card { --c: #ffb86a; display: flex; flex-direction: column; min-width: 0; padding: 0; border-color: color-mix(in srgb, var(--c) 45%, transparent); }
+.gmnp-npc { --c: #ffd35a; }
+.gmnp-enc { --c: #ff9ac0; }
+.gmnp-card.gmnp-mod { border-color: rgba(255, 211, 90, 0.75); box-shadow: 0 0 1.1em rgba(255, 211, 90, 0.15); }
+.gmnp-open { display: flex; flex-direction: column; gap: 0.38em; width: 100%; min-width: 0; padding: 0.85em 0.95em 0.65em; text-align: left; color: #fff; background: transparent; border: 0; border-radius: 1.9em 1.9em 0 0; cursor: pointer; }
+.gmnp-shead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; min-width: 0; }
+.gmnp-tag { display: inline-flex; align-items: center; padding: 0.15em 0.65em; border-radius: 999px; font-size: 1.02em; font-weight: 700; color: #241028; background: linear-gradient(180deg, #ffe9a8, #ffb02e); border: 1px solid #fff0c0; }
+.gmnp-shead small { min-width: 0; font-size: 1.02em; font-weight: 600; opacity: 0.78; color: #aaffea; overflow-wrap: anywhere; }
+.gmnp-name { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.72em; line-height: 1.08; color: #fff; text-shadow: 0 2px 4px rgba(18, 4, 32, 0.65); overflow-wrap: anywhere; }
+.gmnp-meta { display: block; font-size: 1.12em; font-weight: 500; line-height: 1.32; opacity: 0.84; overflow-wrap: anywhere; }
+.gmnp-tags { display: flex; flex-wrap: wrap; gap: 0.32em; margin-top: 0.12em; }
+.gmnp-tags i { font-style: normal; font-size: 1.04em; font-weight: 600; line-height: 1.25; padding: 0.16em 0.6em; border-radius: 999px; background: rgba(8, 2, 20, 0.45); border: 1px solid rgba(160, 255, 232, 0.32); overflow-wrap: anywhere; }
+.gmnp-cardacts { display: flex; flex-wrap: wrap; gap: 0.35em; padding: 0.15em 0.75em 0.75em; }
+.gmnp-mini { flex: 1 1 auto; min-width: 0; min-height: 4.1em; padding: 0.15em 0.72em; font-size: 1.12em; line-height: 1.15; overflow-wrap: anywhere; }
+.gmnp-danger { color: #ffd0dc; border-color: rgba(255, 140, 170, 0.6); background: rgba(255, 90, 140, 0.08); }
+.gmnp-apply { color: #102a24; border-color: #dffff6; background: linear-gradient(180deg, #b0ffe6, #4fd6b0); font-weight: 700; }
+.gmnp-apply:disabled { opacity: 0.4; }
+.gmnp-applyrow { display: flex; flex-wrap: wrap; gap: 0.55em; min-width: 0; }
+.gmnp-applyrow > .gb-btn { flex: 1 1 9em; }
+
+/* ---- Kopf, Editor, Boxen */
+.gmnp-backrow { display: flex; flex-wrap: wrap; gap: 0.5em; min-width: 0; }
+.gmnp-back { min-height: 3.4em; }
+.gmnp-head { display: flex; align-items: center; gap: 0.8em; padding: 1em 1.1em; min-width: 0; border-color: rgba(255, 196, 112, 0.42); background: linear-gradient(180deg, rgba(48, 30, 90, 0.62), rgba(22, 8, 46, 0.78)); }
+.gmnp-head-ico { flex: none; display: grid; place-items: center; width: 3.1em; height: 3.1em; border-radius: 50%; color: #ffe9a8; background: rgba(255, 184, 106, 0.12); border: 1px solid rgba(255, 184, 106, 0.45); }
+.gmnp-head-ico svg { width: 1.8em; height: 1.8em; }
+.gmnp-head-txt { flex: 1 1 12em; min-width: 0; display: flex; flex-direction: column; gap: 0.22em; }
+.gmnp-head-txt h2 { margin: 0; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.85em; line-height: 1.1; color: #fff3d6; text-shadow: 0 2px 4px rgba(18, 4, 32, 0.7); overflow-wrap: anywhere; }
+.gmnp-head-txt small { font-size: 1.1em; font-weight: 500; line-height: 1.3; opacity: 0.85; overflow-wrap: anywhere; }
+.gmnp-head-txt small b { color: #ffe9a8; }
+.gmnp-lead { padding: 0 0.35em; }
+.gmnp-box { display: flex; flex-direction: column; gap: 0.8em; padding: 1em 1.05em 1.2em; min-width: 0; }
+.gmnp-box h4 { margin: 0; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.65em; line-height: 1.1; color: #ffe9b8; text-shadow: 0 2px 4px rgba(18, 4, 32, 0.7); }
+.gmnp-box h4 small { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 0.68em; opacity: 0.7; }
+.gmnp-area { width: 100%; min-height: 5.2em; resize: vertical; line-height: 1.38; font-family: Fredoka, system-ui, sans-serif; }
+.gmnp-area-sm { min-height: 3.4em; }
+.gmnp-fieldrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8em 1.1em; min-width: 0; align-items: start; }
+.gmnp-ware { display: flex; flex-direction: column; gap: 0.65em; padding: 0.8em; min-width: 0; }
+.gmnp-foe-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.55em; min-width: 0; }
+.gmnp-foe-head b { font-size: 1.25em; font-weight: 700; color: #ffe9b8; overflow-wrap: anywhere; }
+.gmnp-del { min-height: 3.8em; font-size: 1.12em; color: #ffd0dc; border-color: rgba(255, 140, 170, 0.6); }
+.gmnp-uses { gap: 0.7em; }
+.gmnp-checkline { display: flex; min-width: 0; }
+.gmnp-checkline .gb-check { width: 100%; }
+.gmnp-warnline { margin: 0; padding: 0.5em 0.75em; border-radius: 0.9em; font-size: 1.1em; font-weight: 600; line-height: 1.32; color: #ffd0dc; background: rgba(255, 90, 140, 0.12); border: 1px solid rgba(255, 140, 170, 0.6); overflow-wrap: anywhere; }
+.gmnp-uselist { display: flex; flex-direction: column; gap: 0.45em; margin: 0; padding: 0; list-style: none; }
+.gmnp-uselist li { display: flex; flex-direction: column; gap: 0.12em; padding: 0.5em 0.65em; border-radius: 0.9em; font-size: 1.08em; line-height: 1.32; background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(160, 255, 232, 0.2); overflow-wrap: anywhere; }
+.gmnp-uselist b { font-weight: 700; color: #ffe9b8; }
+.gmnp-uselist span { opacity: 0.85; }
+
+/* ---- Bestätigungsdialog */
+.gmnp-del-list { display: flex; flex-direction: column; gap: 0.35em; margin: 0.2em 0 0; padding-left: 1.15em; max-height: 42vh; overflow: auto; font-size: 1.15em; font-weight: 500; line-height: 1.35; text-align: left; color: #fff; overflow-wrap: anywhere; }
+.gmnp-del-list ul { margin: 0.25em 0 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 0.2em; font-size: 0.95em; }
+
+/* ---- Vorschau und Warnungen */
+.gmnp-warnbox { border-color: rgba(255, 211, 90, 0.5); background: linear-gradient(180deg, rgba(52, 34, 74, 0.58), rgba(22, 10, 38, 0.72)); }
+.gmnp-warn-list { display: flex; flex-direction: column; gap: 0.45em; margin: 0; padding: 0; list-style: none; }
+.gmnp-warn-item { padding: 0.55em 0.8em; border-radius: 1em; font-size: 1.18em; font-weight: 600; line-height: 1.32; color: #ffe9b8; background: rgba(255, 180, 80, 0.1); border: 1px solid rgba(255, 180, 80, 0.45); overflow-wrap: anywhere; }
+.gmnp-warn-item[data-schwer="fehler"] { color: #ffd0dc; background: rgba(255, 90, 140, 0.12); border-color: rgba(255, 140, 170, 0.65); }
+.gmnp-warn-empty { margin: 0; font-size: 1.2em; font-weight: 600; line-height: 1.35; color: #bfffee; }
+.gmnp-prev-wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9em; min-width: 0; }
+.gmnp-prev-planet { --c: #7affd8; display: flex; flex-direction: column; gap: 0.7em; padding: 1em 1.05em 1.15em; min-width: 0; border-color: color-mix(in srgb, var(--c) 40%, transparent); }
+.gmnp-prev-phead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25em 0.8em; min-width: 0; }
+.gmnp-prev-phead h3 { margin: 0; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.62em; line-height: 1.1; color: color-mix(in srgb, var(--c) 22%, #fff); overflow-wrap: anywhere; }
+.gmnp-prev-phead small { font-size: 1.08em; font-weight: 500; line-height: 1.3; opacity: 0.82; }
+.gmnp-prev-list { display: flex; flex-direction: column; gap: 0.58em; min-width: 0; }
+.gmnp-prev-station { display: flex; flex-direction: column; gap: 0.32em; padding: 0.72em 0.82em; min-width: 0; border-color: rgba(160, 255, 232, 0.28); }
+.gmnp-prev-boss { border-color: rgba(255, 138, 90, 0.7); box-shadow: 0 0 1em rgba(255, 138, 90, 0.15); }
+.gmnp-prev-shead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3em 0.6em; min-width: 0; }
+.gmnp-prev-shead b { font-size: 1.25em; font-weight: 700; line-height: 1.25; color: #fff; overflow-wrap: anywhere; }
+.gmnp-boss-badge { font-style: normal; font-size: 1.02em; font-weight: 700; padding: 0.15em 0.6em; border-radius: 999px; color: #2a1208; background: linear-gradient(180deg, #ffd0a8, #ff8a5a); }
+.gmnp-prev-meta { font-size: 1.08em; font-weight: 500; line-height: 1.3; opacity: 0.82; overflow-wrap: anywhere; }
+.gmnp-prev-encs { display: flex; flex-direction: column; gap: 0.32em; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.gmnp-prev-enc { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15em 0.5em; padding: 0.4em 0.6em; border-radius: 0.9em; font-size: 1.06em; font-weight: 500; line-height: 1.3; background: rgba(122, 255, 216, 0.07); border: 1px solid rgba(122, 255, 216, 0.25); overflow-wrap: anywhere; }
+.gmnp-prev-enc b { font-weight: 700; color: #ffe9b8; }
+.gmnp-prev-enc span { opacity: 0.9; }
+.gmnp-prev-dialog { flex-basis: 100%; opacity: 0.78; font-style: italic; }
+@media (min-width: 880px) and (min-height: 560px) {
+  .gb-pane .gmnp-grid { grid-template-columns: repeat(auto-fill, minmax(min(28em, 100%), 1fr)); gap: 1em; }
+  .gmnp-fieldrow { grid-template-columns: repeat(auto-fit, minmax(min(15em, 100%), 1fr)); }
+  .gmnp-prev-wrap { grid-template-columns: repeat(auto-fill, minmax(min(28em, 100%), 1fr)); gap: 1em; }
+  .gmnp-head, .gmnp-box, .gmnp-addbox { padding: 1.15em 1.3em 1.3em; }
+  .gmnp-mini { flex: 0 1 auto; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gmnp-card:hover { border-color: color-mix(in srgb, var(--c) 80%, #fff); }
+  .gmnp-mini:hover, .gmnp-del:hover { border-color: #fff; }
+}

@@ -1,0 +1,29 @@
+.gm-testkampf :is(button, input, textarea, summary, .rg-bahn) { min-width: 44px; min-height: 44px; }
+.gm-testkampf :is(.gb-input, .rg-feld) { font-size: max(16px, 1.65em); }
+.gm-testkampf [data-rg-feld="seed"] { width: 6.5em; }
+.gm-testkampf :is(.gb-input, .rg-zahl, .rg-schiene, .al-knopf) { background: rgba(111, 78, 171, .28); }
+.gm-testkampf textarea.gb-input { width: 100%; height: auto; resize: vertical; }
+.gm-testkampf .gb-pane > * { animation: none; }
+.tk-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1em; align-items: start; }
+.tk-block { padding: 1.25em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.tk-block :is(h2, h3) { color: #caffef; font: 400 1.85em/1.2 "Lilita One", Fredoka, sans-serif; }
+.tk-block .tk-start { background: linear-gradient(#afffea, #58e1be); color: #23344b; text-shadow: none; }
+.tk-block progress { width: 100%; height: 1.5em; accent-color: var(--c); }
+.tk-profile, .tk-messung { display: grid; gap: .3em; font-size: 1.32em; line-height: 1.35; }
+.tk-profile b, .tk-messung b { color: #baffec; }
+.tk-theorie { display: inline-block; border-radius: .7em; padding: .2em .5em; color: #ffdf91; background: #ffd35a20; font: 600 max(12px, .85em)/1.3 Fredoka, sans-serif; }
+.tk-gruppe { display: grid; gap: .85em; }
+.tk-gruppe dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em; margin: 0; }
+.tk-gruppe dl div { padding: .75em; background: #9affec12; border-radius: 1.1em; }
+.tk-gruppe dt { font-size: 1.25em; }
+.tk-gruppe dd { margin: 0; font-weight: 700; font-size: 1.8em; color: var(--c); }
+.tk-block details { border-top: 1px solid #c9fff333; }
+.tk-block summary { padding: .9em .2em; cursor: pointer; color: #bfffee; font-size: 1.4em; font-weight: 600; }
+.tk-block summary:focus-visible { outline: 2px solid var(--c); }
+.tk-lauf :is(.tk-messung, button) { margin-block: .6em; }
+.tk-lauf ol { padding-left: 1.7em; font-size: 1.35em; line-height: 1.5; }
+.tk-block [data-csv]:empty { display: none; }
+@media (min-width: 760px) {
+  .tk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tk-grid > .tk-gruppe:only-child { grid-column: 1 / -1; }
+}

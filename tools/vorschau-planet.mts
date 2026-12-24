@@ -55,7 +55,15 @@ function drawMesh(buf: Buffer4, mesh: THREE.Mesh, camera: THREE.PerspectiveCamer
   const { vs, fs, outs } = program(m);
   const g = mesh.geometry;
   const pos = g.getAttribute('position'), nor = g.getAttribute('normal'), uvs = g.getAttribute('uv');
-  const idx = g.index!;
+  const idx = g.index;
+  // Fassung 65: auch nicht-indizierte Geometrien (Miniaturen) und eigene Attribute (aColor, aGlow)
+  const extra: { name: string; dim: number; attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute }[] = [];
+  for (const [name, v] of vs.vars) {
+    if (v.kind !== 'in' || name === 'position' || name === 'normal' || name === 'uv') continue;
+    const a = g.getAttribute(name);
+    if (!a) throw new Error(`vorschau-planet: die Geometrie hat kein Attribut "${name}"`);
+    extra.push({ name, dim: v.type === 'float' ? 1 : Number(v.type.slice(3)), attr: a });
+  }
   const model = mesh.matrixWorld;
   const modelView = new THREE.Matrix4().multiplyMatrices(camera.matrixWorldInverse, model);
   const normalMatrix = new THREE.Matrix3().getNormalMatrix(modelView);
@@ -72,6 +80,10 @@ function drawMesh(buf: Buffer4, mesh: THREE.Mesh, camera: THREE.PerspectiveCamer
     vs.set('position', [pos.getX(i), pos.getY(i), pos.getZ(i)]);
     if (vs.vars.has('normal')) vs.set('normal', [nor.getX(i), nor.getY(i), nor.getZ(i)]);
     if (vs.vars.has('uv') && uvs) vs.set('uv', [uvs.getX(i), uvs.getY(i)]);
+    for (const e of extra) {
+      if (e.dim === 1) vs.set(e.name, e.attr.getX(i));
+      else { const r: number[] = []; for (let k = 0; k < e.dim; k++) r.push(e.attr.getComponent(i, k)); vs.set(e.name, r); }
+    }
     vs.main();
     const c = vs.get('gl_Position') as number[];
     clip.set(c, i * 4);
@@ -102,8 +114,9 @@ function drawMesh(buf: Buffer4, mesh: THREE.Mesh, camera: THREE.PerspectiveCamer
       }
     }
   };
-  for (let t = 0; t < idx.count; t += 3) {
-    const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+  const triCount = idx ? idx.count : pos.count;
+  for (let t = 0; t < triCount; t += 3) {
+    const a = idx ? idx.getX(t) : t, b = idx ? idx.getX(t + 1) : t + 1, c = idx ? idx.getX(t + 2) : t + 2;
     if (iw[a] <= 0 || iw[b] <= 0 || iw[c] <= 0) continue;
     const x0 = sx[a], y0 = sy[a], x1 = sx[b], y1 = sy[b], x2 = sx[c], y2 = sy[c];
     const det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
@@ -142,7 +155,11 @@ function drawMesh(buf: Buffer4, mesh: THREE.Mesh, camera: THREE.PerspectiveCamer
         const col = fs.get('gl_FragColor') as number[];
         for (let k = 0; k < 4; k++) out4[k] = col[k];
         const o = at * 4;
-        if (transparent) {
+        if (transparent && m.blending === THREE.AdditiveBlending) {
+          const al = Math.min(1, Math.max(0, out4[3]));
+          for (let k = 0; k < 3; k++) buf.rgba[o + k] = Math.min(1, buf.rgba[o + k] + out4[k] * al);
+          buf.rgba[o + 3] = Math.min(1, buf.rgba[o + 3] + al);
+        } else if (transparent) {
           const al = Math.min(1, Math.max(0, out4[3]));
           for (let k = 0; k < 3; k++) buf.rgba[o + k] = out4[k] * al + buf.rgba[o + k] * (1 - al);
           buf.rgba[o + 3] = al + buf.rgba[o + 3] * (1 - al);

@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { LIGHT } from './shared.ts';
 import { BODY_VS, CLOUD_FS, HALO_FS, HALO_VS, KIND_ID, RING_FS, SURFACE_FS, type KindName } from './planetshaders.ts';
+import { ATMO_FS, ATMO_VS, DETAIL_FS, DETAIL_VS, makePlanetDetail } from './planetdetail.ts';
 import type { MoonDef, PlanetDef, PlanetWorld } from '../ui/lobbydata.ts';
 
 /** vertical field of view (degrees): narrow, so the balls look round and the ring only leans a little */
@@ -20,10 +21,13 @@ const FOV = 24;
 const FIT = 1.95;
 /** how far a neighbour waits outside the picture while the carousel stands (planet radii) */
 const WAIT = 0.6;
-/** the glow and the outline round the ball reach this far (planet radii): sideways, and up and down (where the edge of the picture is near, so a little more) */
-const GLOW_X = 1.22, GLOW_Y = 1.45;
-/** the smallest and the biggest a planet is drawn compared with the plain ball */
-const UNIT_MIN = 0.5, UNIT_MAX = 1.25;
+/** Reference half-height in planet radii for the camera, before fitting the full halo. */
+const GLOW_Y = 1.45;
+const HALO_RADIUS = 1.62; // HALO_FS fades out at 1 + 0.62 radii
+/** The bob is in world units, the hop scales the whole body. Repeated taps can stack spring impulses. */
+const BOB = 0.035, HOP_RANGE = 0.08;
+/** the biggest a planet is drawn compared with the plain ball */
+const UNIT_MAX = 1.25;
 
 export interface StageView {
   /** the canvas, in CSS pixels */
@@ -74,6 +78,11 @@ export interface Body {
   readonly clouds: THREE.Mesh | null;
   readonly ring: THREE.Mesh | null;
   readonly halo: THREE.Mesh;
+  /** Gespräch 11 (Fassung 65): gemalte Miniaturen auf der Oberfläche und weicher Atmosphären-Saum (nur in der Nahansicht sichtbar) */
+  readonly detail: THREE.Mesh;
+  readonly detailMat: THREE.ShaderMaterial;
+  readonly atmo: THREE.Mesh;
+  readonly atmoMat: THREE.ShaderMaterial;
   readonly moons: Moon[];
   readonly uniforms: BodyUniforms;
   /** how big the planet is drawn (a factor on the plain ball), so that its ring and moons fit the free band of the stage */
@@ -124,18 +133,28 @@ function surfaceUniforms(kind: KindName, w: PlanetWorld, tones?: readonly string
 
 /** the points (in planet radii, in the planet's frame after its roll and lean) that must stay in the picture: `core` is the ball with its glow and the edge of
  * the ring, `moons` every moon along its whole path with its own size (they may reach a little further out than the rest: a small moon over the glass of an arrow is fine) */
-export function silhouette(w: PlanetWorld): { core: THREE.Vector3[]; moons: THREE.Vector3[] } {
+export function silhouette(w: PlanetWorld, pitch = 0): { core: THREE.Vector3[]; moons: THREE.Vector3[] } {
   const core: THREE.Vector3[] = [], moons: THREE.Vector3[] = [];
-  const tilt = (v: THREE.Vector3) => v.applyAxisAngle(AXIS_X, w.lean).applyAxisAngle(AXIS_Z, w.roll);
-  for (const [x, y] of [[GLOW_X, 0], [-GLOW_X, 0], [0, GLOW_Y], [0, -GLOW_Y]]) core.push(new THREE.Vector3(x, y, 0));
-  if (w.ring) for (let t = 0; t < 48; t++) { const a = (t / 48) * Math.PI * 2; core.push(tilt(new THREE.Vector3(Math.cos(a) * w.ring.outer, 0, Math.sin(a) * w.ring.outer))); }
+  const tilt = (v: THREE.Vector3) => v.applyAxisAngle(AXIS_X, w.lean + pitch).applyAxisAngle(AXIS_Z, w.roll);
+  for (const [x, y] of [[HALO_RADIUS, 0], [-HALO_RADIUS, 0], [0, HALO_RADIUS], [0, -HALO_RADIUS]]) core.push(new THREE.Vector3(x, y, 0));
+  // Circumscribe each orbit so the arcs between samples are also inside the fitted polygon.
+  if (w.ring) {
+    const outer = w.ring.outer / Math.cos(Math.PI / 48);
+    for (let t = 0; t < 48; t++) {
+      const a = (t / 48) * Math.PI * 2;
+      core.push(tilt(new THREE.Vector3(Math.cos(a) * outer, 0, Math.sin(a) * outer)));
+    }
+  }
   for (const m of w.moons) {
+    const orbit = m.orbit / Math.cos(Math.PI / 36);
     const c = Math.cos(m.tilt), s = Math.sin(m.tilt);
     for (let t = 0; t < 36; t++) {
       const a = (t / 36) * Math.PI * 2;
-      const px = Math.cos(a) * m.orbit, pz = Math.sin(a) * m.orbit;
+      const px = Math.cos(a) * orbit, pz = Math.sin(a) * orbit;
       const at = tilt(new THREE.Vector3(px, -pz * s, pz * c));
-      for (const [dx, dy] of [[m.size, 0], [-m.size, 0], [0, m.size], [0, -m.size]]) moons.push(new THREE.Vector3(at.x + dx, at.y + dy, at.z));
+      const r = m.size * HALO_RADIUS;
+      moons.push(new THREE.Vector3(at.x + r, at.y, at.z), new THREE.Vector3(at.x - r, at.y, at.z),
+        new THREE.Vector3(at.x, at.y + r, at.z), new THREE.Vector3(at.x, at.y - r, at.z));
     }
   }
   return { core, moons };
@@ -170,12 +189,32 @@ export class PlanetStage {
   private yawV = 0;
   private pitchOff = 0;
   private pitchV = 0;
+  /** extra turn left when a station point is chosen (radians, eases out) */
+  private turnLeft = 0;
+  /** Gespräch 11 (Fassung 62): interaktiver Globus in der Planetenansicht – freie Drehung um y/x, automatisch zur Station */
+  private globe = false;
+  private globeYaw = 0;
+  private globeYawTo = 0;
+  private globePitch = 0;
+  private globePitchTo = 0;
+  /** Fassung 64: Nahansicht-Ziel (Durchmesser in CSS-Pixeln), weiche Ausblendung (0 = Weit, 1 = Nah), Trägheit und 0,7-s-Drehung */
+  private globeDiam = 0;
+  private globeBlend = 0;
+  private globeHeld = false;
+  private globeVX = 0;
+  private globeVY = 0;
+  private globeAnim: { t: number; dur: number; y0: number; y1: number; p0: number; p1: number } | null = null;
+  private readonly pv = new THREE.Vector3();
+  private readonly pn = new THREE.Vector3();
+  private readonly pc = new THREE.Vector3();
+  private readonly pcenter = new THREE.Vector3();
   /** where the middle of the planet stands on the stage (world units) and how wide the picture is */
   private origin = new THREE.Vector3();
   private halfW = 4;
   private rpx = 80;
   private geo: { ball: THREE.SphereGeometry; moon: THREE.SphereGeometry; plane: THREE.PlaneGeometry };
   private rings: THREE.BufferGeometry[] = [];
+  private details: THREE.BufferGeometry[] = [];
   private materials: THREE.Material[] = [];
 
   constructor(defs: readonly PlanetDef[]) {
@@ -232,6 +271,35 @@ export class PlanetStage {
     const surface = new THREE.Mesh(this.geo.ball, this.surfaceMaterial(w.kind, w, bu, w.seed, w.airK));
     surface.name = 'surface';
     spin.add(surface);
+
+    // Fassung 65: Miniaturen als ein Stück je Planet, fest auf der Kugel verankert; am Horizont flach auslaufend (DETAIL_VS), weich eingeblendet
+    const detailMat = new THREE.ShaderMaterial({
+      uniforms: { ...this.shared, uBlend: { value: 0 }, uLock: bu.uLock },
+      vertexShader: DETAIL_VS, fragmentShader: DETAIL_FS, transparent: true, depthWrite: true,
+    });
+    this.materials.push(detailMat);
+    const detailGeo = makePlanetDetail(w);
+    this.details.push(detailGeo);
+    const detail = new THREE.Mesh(detailGeo, detailMat);
+    detail.name = 'detail';
+    detail.visible = false;
+    detail.frustumCulled = false;
+    detail.renderOrder = 2;
+    spin.add(detail);
+
+    // weicher Atmosphären-Saum der Kugel (nur Nahansicht): additiv, hauchdünn, in der Luftfarbe des Planeten
+    const atmoMat = new THREE.ShaderMaterial({
+      uniforms: { ...this.shared, uAir: { value: col(w.air) }, uBlend: { value: 0 }, uLock: bu.uLock },
+      vertexShader: ATMO_VS, fragmentShader: ATMO_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    this.materials.push(atmoMat);
+    const atmo = new THREE.Mesh(this.geo.ball, atmoMat);
+    atmo.name = 'atmo';
+    atmo.scale.setScalar(1.012);
+    atmo.visible = false;
+    atmo.frustumCulled = false;
+    atmo.renderOrder = 4;
+    root.add(atmo);
 
     let clouds: THREE.Mesh | null = null;
     let cloudSpin: THREE.Group | null = null;
@@ -294,7 +362,7 @@ export class PlanetStage {
 
     this.scene.add(root);
     const unit = 1;
-    return { def, root, roll, lean, spin, cloudSpin, surface, clouds, ring, halo, moons, uniforms: bu, unit, angle: w.yaw, cloudAngle: w.yaw * 0.6, boost: 0, lock: def.open ? 0 : 1 };
+    return { def, root, roll, lean, spin, cloudSpin, surface, clouds, ring, halo, detail, detailMat, atmo, atmoMat, moons, uniforms: bu, unit, angle: w.yaw, cloudAngle: w.yaw * 0.6, boost: 0, lock: def.open ? 0 : 1 };
   }
 
   // ------------------------------------------------------------------ the picture
@@ -314,31 +382,32 @@ export class PlanetStage {
     this.camera.updateMatrixWorld(true);
     this.halfW = halfH * this.camera.aspect;
     this.origin.set(((v.x0 + v.x1) / 2 - v.w / 2) / this.rpx, -((v.y0 + v.y1) / 2 - v.h / 2) / this.rpx, 0);
-    // the moons may go as far as half way between the band's edge and the picture's edge
-    const moonW = freeW / 2 + Math.max(0, v.w / 2 - freeW / 2) * 0.5;
-    for (const b of this.bodies) b.unit = this.fit(b.def.world, freeW / 2, freeH / 2, moonW, dist);
+    for (const b of this.bodies) b.unit = this.fit(b.def.world);
   }
 
-  /** the biggest size (a factor on the plain ball) at which the planet with its glow, its ring and every moon on its whole path stays inside the free
-   * band (half sizes in pixels), the perspective included: a moon in front of the planet is nearer to the camera and so bigger and further out */
-  private fit(w: PlanetWorld, bandW: number, bandH: number, moonW: number, dist: number) {
-    const { core, moons } = silhouette(w);
-    const fits = (s: number) => {
-      for (const [pts, bw] of [[core, bandW], [moons, moonW]] as const) {
-        for (const p of pts) {
-          const k = dist - s * p.z;
-          if (k < dist * 0.25) return false;
-          const m = (this.rpx * s * dist) / k;
-          if (Math.abs(p.x) * m > bw || Math.abs(p.y) * m > bandH) return false;
-        }
+  /** Project the silhouette against each edge of the band, including both extremes of the bob.
+   * At depth s*z the distance to the camera is dist - s*z. Multiplying out the perspective
+   * divide gives a linear bound on scale s for each point, even when the band is off-centre. */
+  private fit(w: PlanetWorld, pitch = 0) {
+    const v = this.view, dist = this.camera.position.z;
+    const bandW = Math.max(40, v.x1 - v.x0) / (2 * this.rpx);
+    // Keep a half pixel clear on both edges when the projection lands between rows.
+    const bandH = (Math.max(40, v.y1 - v.y0) - 1) / (2 * this.rpx);
+    // Moons may reach halfway from the band to the edge of the picture.
+    const moonW = bandW + Math.max(0, this.halfW - bandW) * 0.5;
+    const { core, moons } = silhouette(w, pitch);
+    let scale = UNIT_MAX * (1 + HOP_RANGE);
+    for (const [pts, bw] of [[core, bandW], [moons, moonW]] as const) {
+      for (const p of pts) {
+        const z = p.z / dist;
+        const x = Math.abs(p.x + this.origin.x * z) + bw * z;
+        const y = Math.abs(p.y + this.origin.y * z) + bandH * z;
+        if (z > 0) scale = Math.min(scale, 0.75 / z);
+        if (x > 0) scale = Math.min(scale, bw / x);
+        if (y > 0) scale = Math.min(scale, (bandH - BOB) / y);
       }
-      return true;
-    };
-    let lo = UNIT_MIN, hi = UNIT_MAX;
-    if (fits(hi)) return hi;
-    if (!fits(lo)) return lo;
-    for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-    return lo;
+    }
+    return scale / (1 + HOP_RANGE);
   }
 
   /** how many canvas pixels one planet radius is (for the sharpness of what is drawn and for the tests) */
@@ -382,6 +451,79 @@ export class PlanetStage {
     this.settled = false;
   }
 
+  /** a station point was chosen: turn the ball towards it (radians; eases out in `update`) */
+  turnBy(rad: number) { this.turnLeft += rad; }
+
+  /** Gespräch 11 (Fassung 62/64): die Planetenansicht wird zum freien Globus (Yaw/Pitch in Radiant); aus = zurück zum Karussell */
+  setGlobe(on: boolean, yaw = 0, pitch = 0) {
+    this.globe = on;
+    this.turnLeft = 0;
+    this.globeAnim = null; this.globeVX = this.globeVY = 0; this.globeHeld = false;
+    if (on) {
+      this.globeYaw = this.globeYawTo = yaw;
+      this.globePitch = this.globePitchTo = clamp(pitch, -1.5, 1.5);
+      this.yawOff = this.pitchOff = this.yawV = this.pitchV = 0;
+    } else {
+      this.globeYaw = this.globeYawTo = this.globePitch = this.globePitchTo = 0;
+      this.globeDiam = 0; this.globeBlend = 0;
+    }
+  }
+  /** Durchmesser der Kugel in der Nahansicht (CSS-Pixel, z. B. 135 % der kürzeren Bildschirmseite) */
+  setGlobeDiameter(px: number) { this.globeDiam = Math.max(0, px); }
+  /** 0 = Weitansicht, 1 = Nahansicht: blendet Monde, Ringe und andere Planeten weich aus */
+  setGlobeBlend(k: number) { this.globeBlend = clamp(k, 0, 1); }
+  /** aktueller projizierter Planetendurchmesser (CSS-Pixel) – Startwert für die Kamerafahrt */
+  get globeDiameter() { const b = this.bodies[this.index]; return b ? b.root.scale.x * this.rpx * 2 : 0; }
+  /** der Globus wird angefasst (Maus/Finger): Drehung anhalten, Trägheit zurücksetzen */
+  globeGrab() { this.globeHeld = true; this.globeAnim = null; this.globeVX = this.globeVY = 0; }
+  /** loslassen: die leichte Trägheit läuft sanft aus */
+  globeRelease() { this.globeHeld = false; }
+  /** freies Ziehen auf dem Globus (Anteil der Bühnenbreite/-höhe über `dt` Sekunden): dreht horizontal/vertikal und merkt sich Schwung */
+  globeDrag(dx: number, dy: number, dt = 1 / 60) {
+    const ry = dx * Math.PI * 2.2, rp = dy * Math.PI * 1.8;
+    this.globeYaw += ry;
+    this.globePitch = clamp(this.globePitch + rp, -1.5, 1.5);
+    this.globePitchTo = this.globePitch;
+    const d = Math.max(0.008, dt);
+    this.globeVX = clamp(this.globeVX * 0.55 + 0.45 * (ry / d), -5, 5);
+    this.globeVY = clamp(this.globeVY * 0.55 + 0.45 * (rp / d), -4, 4);
+  }
+  /** automatische Drehung zur gewählten Station: kürzester Weg, ease-in-out, 0,7 s */
+  globeTurnTo(yawRad: number, latRad: number, dur = 0.7) {
+    const lean = this.bodies[this.index]?.def.world.lean ?? 0;
+    const y1 = yawRad + Math.round((this.globeYaw - yawRad) / (Math.PI * 2)) * Math.PI * 2;
+    const p1 = clamp(latRad - lean, -1.5, 1.5);
+    this.globeVX = this.globeVY = 0; this.globeHeld = false;
+    this.globeAnim = { t: 0, dur: Math.max(0.05, dur), y0: this.globeYaw, y1, p0: this.globePitch, p1 };
+  }
+  /** den Globus zur Breite der gewählten Station kippen (Radiant; ease-out oder sofort beim Öffnen) */
+  setGlobePitch(rad: number, animate = true) {
+    const lean = this.bodies[this.index]?.def.world.lean ?? 0;
+    const p = clamp(rad - lean, -1.5, 1.5);
+    this.globePitchTo = p;
+    if (!animate) { this.globePitch = p; this.globeAnim = null; }
+  }
+  /** Bildschirmpunkt (CSS-Pixel der Bühne) einer Richtung auf dem Globus; `front` = der Kamera zugewandt */
+  projectLocal(x: number, y: number, z: number, out: { x: number; y: number; front: boolean; depth: number }) {
+    const b = this.bodies[this.index];
+    this.pv.set(x, y, z).applyMatrix4(b.spin.matrixWorld);
+    this.pcenter.setFromMatrixPosition(b.spin.matrixWorld);
+    this.pn.copy(this.pv).sub(this.pcenter).normalize();
+    this.pc.copy(this.camera.position).sub(this.pv).normalize();
+    const depth = this.pn.dot(this.pc);
+    this.pv.project(this.camera);
+    out.x = (this.pv.x * 0.5 + 0.5) * this.view.w;
+    out.y = (1 - (this.pv.y * 0.5 + 0.5)) * this.view.h;
+    out.front = depth > 0.035;
+    out.depth = depth;
+    return out;
+  }
+  /** Bildschirmpunkt einer geografischen Lage (Länge/Breite in Grad) auf dem Globus */
+  projectSurface(lonDeg: number, latDeg: number, out: { x: number; y: number; front: boolean; depth: number }) {
+    const lon = rad(lonDeg), lat = rad(latDeg), cl = Math.cos(lat);
+    return this.projectLocal(cl * Math.sin(lon), Math.sin(lat), cl * Math.cos(lon), out);
+  }
+
   /** a tap: the ball hops and spins up a little */
   poke() {
     this.hopV += this.calm ? 0.3 : 1.3;
@@ -391,7 +533,7 @@ export class PlanetStage {
 
   /** the carousel, the finger or a spring is still moving: the picture wants a fresh frame every time, not only every other */
   get moving() {
-    return this.held || !this.settled || Math.abs(this.yawOff) > 0.004 || Math.abs(this.pitchOff) > 0.004 || Math.abs(this.hop - 1) > 0.002 || Math.abs(this.hopV) > 0.01 || Math.abs(this.pos - this.target) > 0.002;
+    return this.held || !this.settled || Math.abs(this.turnLeft) > 0.002 || !!this.globeAnim || Math.abs(this.globeVX) > 0.01 || Math.abs(this.globeVY) > 0.01 || Math.abs(this.globePitchTo - this.globePitch) > 0.001 || Math.abs(this.yawOff) > 0.004 || Math.abs(this.pitchOff) > 0.004 || Math.abs(this.hop - 1) > 0.002 || Math.abs(this.hopV) > 0.01 || Math.abs(this.pos - this.target) > 0.002;
   }
 
   /** where the carousel stands right now (places; the planet that is chosen is at `index`) */
@@ -424,6 +566,34 @@ export class PlanetStage {
     const n = this.n;
     const fast = Math.abs(this.vel);
     const grow = Math.min(1, dt * 2.4);
+    let turn = 0;
+    if (Math.abs(this.turnLeft) > 0.0005) {
+      turn = this.turnLeft * Math.min(1, dt * 7);
+      this.turnLeft -= turn;
+      if (Math.abs(this.turnLeft) < 0.001) this.turnLeft = 0;
+    }
+    if (this.globe) {
+      this.globeYaw += turn;
+      if (this.globeAnim) {
+        const a = this.globeAnim;
+        a.t = Math.min(a.dur, a.t + dt);
+        const k = a.t / a.dur, e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        this.globeYaw = a.y0 + (a.y1 - a.y0) * e;
+        this.globePitch = a.p0 + (a.p1 - a.p0) * e;
+        this.globePitchTo = a.p1;
+        if (a.t >= a.dur) { this.globeYaw = a.y1; this.globePitch = a.p1; this.globeAnim = null; }
+      } else if (!this.globeHeld && (Math.abs(this.globeVX) > 0.005 || Math.abs(this.globeVY) > 0.005)) {
+        // leichte Trägheit: der Schwung läuft weich aus
+        this.globeYaw += this.globeVX * dt;
+        this.globePitch = clamp(this.globePitch + this.globeVY * dt, -1.5, 1.5);
+        this.globePitchTo = this.globePitch;
+        const decay = Math.exp(-dt * 5.0);
+        this.globeVX *= decay; this.globeVY *= decay;
+        if (Math.abs(this.globeVX) < 0.005) this.globeVX = 0;
+        if (Math.abs(this.globeVY) < 0.005) this.globeVY = 0;
+      }
+      this.globeYawTo = this.globeYaw;
+    }
     for (let i = 0; i < n; i++) {
       const b = this.bodies[i], w = b.def.world;
       const u = wrap(i - shown, n);
@@ -440,22 +610,64 @@ export class PlanetStage {
       const reachPx = reach(w) * b.unit * f0;
       const xp = u * (this.halfW + reachPx * 0.9 + WAIT);
       const sx = Math.abs(xp) - reachPx / persp;
-      b.root.visible = au < 1.7 && sx < this.halfW + 0.3;
+      const globeSel = this.globe && i === this.index;
+      // weiche Ausblendung der anderen Planeten, Monde und Ringe während der Nahansicht
+      const globeFade = globeSel ? 1 : (this.globe ? 1 - this.globeBlend : 1);
+      b.root.visible = au < 1.7 && sx < this.halfW + 0.3 && globeFade > 0.015;
+      // Fassung 65: Miniaturen und Atmosphären-Saum nur in der Nahansicht des gewählten Planeten, weich mit der Kamerafahrt ein-/ausgeblendet
+      const miniK = globeSel ? clamp(this.globeBlend, 0, 1) : 0;
+      const miniOn = miniK > 0.02 && b.root.visible;
+      b.detail.visible = miniOn;
+      b.atmo.visible = miniOn;
+      if (miniOn) {
+        const e = miniK * miniK * (3 - 2 * miniK);
+        b.detailMat.uniforms.uBlend.value = e;
+        b.atmoMat.uniforms.uBlend.value = e;
+      }
+      // Wolken in der Nahansicht etwas lichter, damit die Miniaturen darunter gut zu sehen sind
+      if (b.clouds && b.def.world.cloud) (b.clouds.material as THREE.ShaderMaterial).uniforms.uAlpha.value = b.def.world.cloud.alpha * (1 - 0.42 * (this.globe ? this.globeBlend : 0));
       if (!b.root.visible) continue;
-      const pop = i === this.index ? this.hop : 1;
-      b.root.position.set(this.origin.x + xp * persp, this.origin.y - 0.16 * Math.min(1, au) + Math.sin(this.shared.uTime.value * 0.8 + i * 1.7) * 0.035 * (calm ? 0 : 1), z);
-      b.root.scale.setScalar(b.unit * f0 * pop);
-      b.root.rotation.z = -u * 0.38;
+      if (globeSel) {
+        // Nahansicht: Planet exakt zentriert, Größe = gewünschter Durchmesser in Pixeln
+        b.root.position.copy(this.origin);
+        b.root.scale.setScalar(this.globeDiam > 0 ? this.globeDiam * 0.5 / this.rpx : b.unit);
+        b.root.rotation.z = 0;
+      } else {
+        const pop = i === this.index ? clamp(this.hop, 1 - HOP_RANGE, 1 + HOP_RANGE) : 1;
+        b.root.position.set(this.origin.x + xp * persp, this.origin.y - 0.16 * Math.min(1, au) + Math.sin(this.shared.uTime.value * 0.8 + i * 1.7) * BOB * (calm ? 0 : 1), z);
+        // A vertical drag tilts the ring and moon paths out of their resting silhouette.
+        const pitch = i === this.index ? this.pitchOff : 0;
+        const unit = Math.abs(pitch) > 1e-5 ? Math.min(b.unit, this.fit(w, pitch)) : b.unit;
+        b.root.scale.setScalar(unit * f0 * pop * globeFade);
+        b.root.rotation.z = -u * 0.38;
+      }
       // the ball and its clouds turn; a fly-by and a poke spin them up for a moment
-      const speed = w.spin * (calm ? 0.25 : 1) + b.boost + Math.min(2.4, fast * 1.0) * Math.sign(this.vel || 1) * 0.55;
-      b.angle += speed * dt;
-      b.cloudAngle += (w.cloud ? w.cloud.speed + speed * 0.62 : 0) * dt * (calm ? 0.4 : 1);
-      b.spin.rotation.y = b.angle + (i === this.index ? this.yawOff : 0);
-      if (b.cloudSpin) b.cloudSpin.rotation.y = b.cloudAngle + (i === this.index ? this.yawOff * 1.2 : 0);
-      b.lean.rotation.x = w.lean + (i === this.index ? this.pitchOff : 0);
+      if (globeSel) {
+        // the free globe: the chosen planet stops its idle spin and turns where the finger / the station takes it
+        b.boost = 0;
+        b.angle = this.globeYaw; b.cloudAngle = this.globeYaw;
+        b.spin.rotation.y = this.globeYaw;
+        if (b.cloudSpin) b.cloudSpin.rotation.y = this.globeYaw;
+        b.lean.rotation.x = w.lean + this.globePitch;
+        // in der Nahansicht steht die Kugel aufrecht (Roll sanft ausgeblendet), damit Breite/Länge sauber zur Kamera zeigen
+        b.roll.rotation.z = w.roll * (1 - this.globeBlend);
+      } else {
+        b.roll.rotation.z = w.roll;
+        const speed = w.spin * (calm ? 0.25 : 1) + b.boost + Math.min(2.4, fast * 1.0) * Math.sign(this.vel || 1) * 0.55;
+        b.angle += speed * dt + (i === this.index ? turn : 0);
+        b.cloudAngle += (w.cloud ? w.cloud.speed + speed * 0.62 : 0) * dt * (calm ? 0.4 : 1);
+        if (i === this.index && w.cloud) b.cloudAngle += turn * 0.62;
+        b.spin.rotation.y = b.angle + (i === this.index ? this.yawOff : 0);
+        if (b.cloudSpin) b.cloudSpin.rotation.y = b.cloudAngle + (i === this.index ? this.yawOff * 1.2 : 0);
+        b.lean.rotation.x = w.lean + (i === this.index ? this.pitchOff : 0);
+      }
       // moons on their tilted paths (the middle of the path is the planet's middle)
       const t = this.shared.uTime.value;
+      const hideK = this.globe ? this.globeBlend : 0;
+      const moonK = 1 - hideK;
       for (const m of b.moons) {
+        m.mesh.visible = moonK > 0.015; m.halo.visible = moonK > 0.015;
+        if (!m.mesh.visible) continue;
         const a = m.def.phase + t * m.def.speed * (calm ? 0.4 : 1);
         const px = Math.cos(a) * m.def.orbit, pz = Math.sin(a) * m.def.orbit;
         const c = Math.cos(m.def.tilt), s = Math.sin(m.def.tilt);
@@ -464,7 +676,10 @@ export class PlanetStage {
         m.mesh.position.applyAxisAngle(AXIS_X, b.lean.rotation.x).applyAxisAngle(AXIS_Z, w.roll);
         m.halo.position.copy(m.mesh.position);
         m.mesh.rotation.y = a * 0.6;
+        m.mesh.scale.setScalar(m.def.size * moonK);
+        m.halo.scale.setScalar(m.def.size * 1.9 * moonK);
       }
+      if (b.ring) { b.ring.visible = moonK > 0.015; b.ring.scale.setScalar(Math.max(0.015, moonK)); }
       // what the shaders of this planet need to know about where it stands
       b.root.updateMatrixWorld(true);
       b.uniforms.uCenter.value.setFromMatrixPosition(b.root.matrixWorld);
@@ -492,23 +707,31 @@ export class PlanetStage {
    * uploads the geometry. All bodies are shown for that moment and put back afterwards. */
   async warm(renderer: { compileAsync(scene: THREE.Object3D, camera: THREE.Camera): Promise<unknown>; render(scene: THREE.Scene, camera: THREE.Camera): void }) {
     const saved = this.bodies.map((b) => b.root.visible);
-    for (const b of this.bodies) b.root.visible = true;
+    const savedMini = this.bodies.map((b) => [b.detail.visible, b.atmo.visible] as const);
+    for (const b of this.bodies) { b.root.visible = true; b.detail.visible = true; b.atmo.visible = true; b.detailMat.uniforms.uBlend.value = 1; b.atmoMat.uniforms.uBlend.value = 1; }
     try {
       await renderer.compileAsync(this.scene, this.camera);
       renderer.render(this.scene, this.camera);
-    } finally { this.bodies.forEach((b, i) => { b.root.visible = saved[i]; }); }
+    } finally {
+      this.bodies.forEach((b, i) => {
+        b.root.visible = saved[i];
+        b.detail.visible = savedMini[i][0]; b.atmo.visible = savedMini[i][1];
+        b.detailMat.uniforms.uBlend.value = 0; b.atmoMat.uniforms.uBlend.value = 0;
+      });
+    }
   }
 
   /** every geometry and every material (and nothing else) gives its memory back */
   dispose() {
     this.geo.ball.dispose(); this.geo.moon.dispose(); this.geo.plane.dispose();
     for (const g of this.rings) g.dispose();
+    for (const g of this.details) g.dispose();
     for (const m of this.materials) m.dispose();
-    this.rings = []; this.materials = [];
+    this.rings = []; this.details = []; this.materials = [];
     this.scene.clear();
     this.bodies.length = 0;
   }
 
   /** how many things a dispose will free (for the tests): geometries and materials */
-  get owned() { return { geometries: 3 + this.rings.length, materials: this.materials.length }; }
+  get owned() { return { geometries: 3 + this.rings.length + this.details.length, materials: this.materials.length }; }
 }

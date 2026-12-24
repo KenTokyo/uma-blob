@@ -1,0 +1,93 @@
+/* The game master's page "Charakter" (src/ui/gmcharakter.ts). The glass cards, steppers, switches, the store and the toast come from
+   gmbegegnungen.css, regler and lists from gmregler.css; here only what is new: the turning preview, the own colour, the cards round
+   the regler, the parts, the start values.
+   Phone first: one column, big tap areas. A desk: the preview stays at the left while the cards scroll at the right. */
+
+.overlay.gm-char { --c: #6affa0; }
+
+.gc-layout { display: flex; flex-direction: column; gap: 1.1em; min-width: 0; }
+.gc-pane { min-width: 0; }
+
+/* ---- the preview */
+.gc-hero { --c: #6affa0; display: flex; flex-direction: column; align-items: stretch; padding: 0.6em 0.6em 0.9em; overflow: hidden; }
+.gc-stage {
+  position: relative; width: 100%; height: clamp(15em, 42vh, 24em); border-radius: 1.6em; cursor: pointer; touch-action: manipulation;
+  background: radial-gradient(ellipse at 50% 70%, rgba(122, 255, 216, 0.16), rgba(60, 20, 100, 0.35) 55%, rgba(8, 2, 20, 0.6) 100%);
+  border: 1px solid rgba(160, 255, 232, 0.25);
+}
+.gc-stage:focus-visible { outline: 2px solid #7affd8; outline-offset: 2px; }
+.gc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.gc-stage.gc-nogl { height: 6em; cursor: default; }
+.gc-cap { padding: 0.6em 0.5em 0; font-size: 1.2em; font-weight: 500; line-height: 1.35; text-align: center; opacity: 0.8; }
+
+.gc-card .gb-badge svg { width: 0.75em; height: 0.75em; }
+.gc-h { margin-top: 0.3em; font-size: 1.25em; font-weight: 700; letter-spacing: 0.03em; color: #aaffea; }
+
+/* ---- colours: a list (gmregler.css) and an own colour beside it */
+.gc-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: stretch; gap: 0.5em; }
+.gc-own {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3em; min-width: 6.4em; min-height: 5.2em;
+  padding: 0.4em 0.5em; border-radius: 1.4em; color: #fff; background: rgba(8, 2, 20, 0.45); border: 1.5px solid rgba(255, 255, 255, 0.18); cursor: pointer;
+}
+.gc-own > i { width: 2.6em; height: 2.6em; border-radius: 50%; border: 1.5px solid #2a0c38; background: conic-gradient(from 20deg, #ff6a5c, #ffd25a, #a8f04a, #5cf0b8, #6ab8ff, #c27aff, #ff6a5c); }
+.gc-own > span { font-size: 1.1em; font-weight: 600; line-height: 1.1; }
+.gc-own.sel { border-color: color-mix(in srgb, var(--a) 80%, #fff); box-shadow: 0 0 1em color-mix(in srgb, var(--a) 35%, transparent); }
+.gc-own.sel > i { background: radial-gradient(circle at 36% 30%, #fff 0, var(--a) 30%, color-mix(in srgb, var(--a) 45%, #2a0c38) 100%); }
+.gc-own:active { transform: scale(0.95); }
+.gc-own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+
+/* ---- a number: a regler (gmregler.css) on its own little card; off the factory value its border turns gold (live while dragging) */
+.gc-nums { display: flex; flex-direction: column; gap: 0.6em; }
+.gc-rg { padding: 0.6em 0.6em 0.5em 0.9em; border-radius: 1.3em; background: rgba(8, 2, 20, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); transition: border-color 0.2s; }
+.gc-rg.ab { border-color: rgba(255, 211, 90, 0.55); }
+.gc-rg em { font-style: normal; font-weight: 700; color: #ffe08a; white-space: nowrap; }
+
+/* ---- the parts */
+.gc-parts { display: flex; flex-direction: column; gap: 0.6em; }
+.gc-part { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.5em 0.8em; padding: 0.6em 0.7em; border-radius: 1.3em; background: rgba(8, 2, 20, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); }
+.gc-part.on { border-color: color-mix(in srgb, var(--c) 65%, transparent); background: color-mix(in srgb, var(--c) 10%, rgba(8, 2, 20, 0.45)); }
+.gc-part .al { grid-column: 1 / -1; }
+.gc-pic { width: 3.6em; height: 3.6em; border-radius: 50%; object-fit: contain; background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--c) 40%, #fff 10%), rgba(30, 8, 50, 0.85) 72%); border: 1.5px solid color-mix(in srgb, var(--c) 70%, transparent); }
+.gc-part:not(.on) .gc-pic { filter: grayscale(0.8); opacity: 0.6; }
+.gc-nopic { display: block; background: radial-gradient(circle at 38% 32%, #fff 0, var(--c) 34%, color-mix(in srgb, var(--c) 40%, #2a0c38) 100%); }
+.gc-ptxt { min-width: 0; display: flex; flex-direction: column; gap: 0.2em; }
+.gc-ptxt b { font-size: 1.45em; font-weight: 700; line-height: 1.15; }
+.gc-ptxt small { font-size: 1.12em; font-weight: 500; line-height: 1.3; opacity: 0.82; }
+
+/* ---- mutations and abilities */
+.gc-mods { display: flex; flex-direction: column; gap: 0.5em; }
+.gc-mods .gb-switch, .gc-abil .gb-switch { background: rgba(8, 2, 20, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); }
+.gc-mods .gb-switch.on { border-color: color-mix(in srgb, var(--m, #7affd8) 70%, transparent); background: color-mix(in srgb, var(--m, #7affd8) 12%, rgba(8, 2, 20, 0.45)); }
+.gc-abil { display: flex; flex-direction: column; gap: 0.6em; }
+.gc-abil + .gc-abil { margin-top: 0.6em; padding-top: 1em; border-top: 1px dashed rgba(160, 255, 232, 0.25); }
+
+/* ---- "So startet dein Blob" */
+.gc-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5em; }
+.gc-sum-i { display: flex; align-items: center; gap: 0.6em; min-width: 0; padding: 0.55em 0.7em; border-radius: 1.1em; background: rgba(8, 2, 20, 0.4); border: 1px solid rgba(255, 255, 255, 0.14); }
+.gc-sum-i > svg { flex: none; width: 2em; height: 2em; }
+.gc-sum-i > span { min-width: 0; display: flex; flex-direction: column; }
+.gc-sum-i small { font-size: 1.05em; font-weight: 600; opacity: 0.75; }
+.gc-sum-i b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.6em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.gc-sum-i em { font-style: normal; font-size: 1em; font-weight: 600; opacity: 0.7; }
+.gc-sum-i.up { border-color: rgba(122, 255, 160, 0.6); }
+.gc-sum-i.up b { color: #b8ffcf; }
+.gc-sum-i.down { border-color: rgba(255, 140, 170, 0.6); }
+.gc-sum-i.down b { color: #ffc6d4; }
+
+/* ---- the first build-up pops in (later renders stand still) */
+.gc-col.first .gc-hero { animation: lob-pop 0.5s var(--spring) 0.25s backwards; }
+
+/* ---- a desk: preview at the left, staying in view */
+@media (min-width: 880px) and (min-height: 560px) {
+  .gc-layout { display: grid; grid-template-columns: minmax(18em, 26em) minmax(0, 1fr); align-items: start; gap: 1.6em; }
+  .gc-hero { position: sticky; top: 1em; }
+  .gc-stage { height: clamp(18em, 52vh, 30em); }
+  .gc-mods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gc-sum { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gc-own:hover { border-color: #dffff6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gc-col.first .gc-hero { animation: none; }
+}

@@ -165,7 +165,6 @@ button.gm-tile:active, .gm-row:active, .gm-logout:active { transform: scale(0.96
 .gm-txt b { font-size: 1.65em; font-weight: 700; line-height: 1.1; color: color-mix(in srgb, var(--c) 18%, #fff); text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
 .gm-txt small { font-size: 1.2em; font-weight: 500; line-height: 1.25; opacity: 0.84; }
 .gm-chev { flex: none; display: grid; place-items: center; width: 2.4em; height: 2.4em; opacity: 0.85; transition: transform 0.3s var(--spring); }
-.gm-later { opacity: 0.55; filter: saturate(0.5); border-style: dashed; box-shadow: none; animation-delay: 0.38s; }
 
 .gm-panel { --c: #ffd35a; display: flex; flex-direction: column; gap: 1em; }
 .gm-row { width: 100%; animation-delay: 0.44s; }
@@ -180,6 +179,14 @@ button.gm-tile:active, .gm-row:active, .gm-logout:active { transform: scale(0.96
 .gm-field span { font-size: 1.25em; font-weight: 600; opacity: 0.85; }
 .gm-field .gm-code { font-size: 2em; min-height: 2.2em; letter-spacing: 0.3em; }
 .gm-form .gm-go { align-self: center; width: min(100%, 22em); }
+
+/* "Vollzugriff" (src/game/gmrechte.ts): a row with a switch at its end; green when on, a muted violet when off */
+.gm-voll { --c: #8f7fb4; animation-delay: 0.42s; }
+.gm-voll.on { --c: #9aff6a; }
+.gm-knob { flex: none; position: relative; width: 4.4em; height: 2.5em; border-radius: 1.25em; background: rgba(8, 2, 20, 0.6); border: 1.5px solid color-mix(in srgb, var(--c) 70%, transparent); transition: background 0.2s, border-color 0.2s; }
+.gm-knob::after { content: ""; position: absolute; top: 0.3em; left: 0.3em; width: 1.6em; height: 1.6em; border-radius: 50%; background: #d9d0ec; box-shadow: 0 0.15em 0.4em rgba(14, 2, 24, 0.5); transition: transform 0.3s var(--spring), background 0.2s; }
+.gm-voll.on .gm-knob { background: color-mix(in srgb, var(--c) 45%, rgba(8, 2, 20, 0.5)); }
+.gm-voll.on .gm-knob::after { transform: translateX(1.9em); background: #fff; box-shadow: 0 0.15em 0.4em rgba(14, 2, 24, 0.5), 0 0 0.7em var(--c); }
 
 .gm-logout { --c: #ff9ac0; align-self: center; justify-content: center; width: min(100%, 15em); min-height: 2.9em; padding: 0.25em 1.1em 0.25em 0.35em; gap: 0.6em; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.7em; animation-delay: 0.5s; }
 .gm-logout .gm-ico { width: 2.1em; height: 2.1em; }
@@ -196,7 +203,6 @@ button.gm-tile:active, .gm-row:active, .gm-logout:active { transform: scale(0.96
   .gm-col { gap: 1.8em; padding: 0 calc(env(safe-area-inset-right, 0px) + 2em) calc(var(--safe-b) + 2.4em) calc(env(safe-area-inset-left, 0px) + 2em); }
   .gm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4em; }
   .gm-tile { min-height: 8.4em; }
-  .gm-later { grid-column: 1 / -1; min-height: 6.4em; }
   .gm-card { border-radius: 3em; padding: 1.2em 1.4em 1.6em; }
   .gm-symbol { width: 8.4em; height: 8.4em; }
   .gm-symbol .ico { width: 5.2em; height: 5.2em; }

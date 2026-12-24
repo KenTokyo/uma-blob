@@ -1,0 +1,41 @@
+/* Sternenshop (Gespräch 6 / Overnight 3/3): Übersicht links, zehn Werte rechts. */
+.shp-kopf { display: flex; flex-direction: column; gap: 0.7em; margin-top: 0.6em; }
+.shp-wallet { display: inline-flex; align-self: flex-start; align-items: center; gap: 0.45em; padding: 0.55em 1em 0.55em 0.6em; border-radius: 999px; background: rgba(8, 2, 20, 0.44); border: 1.5px solid color-mix(in srgb, var(--c) 50%, transparent); box-shadow: 0 0 0.9em color-mix(in srgb, var(--c) 22%, transparent); }
+.shp-wallet .shp-wico { display: grid; place-items: center; width: 2.5em; height: 2.5em; }
+.shp-wallet .shp-wico .ico { width: 100%; height: 100%; }
+.shp-wallet b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 2.2em; line-height: 1; color: #fff3b0; font-variant-numeric: tabular-nums; }
+.shp-wallet small { font-size: 1.1em; font-weight: 700; opacity: 0.8; }
+.shp-lead { margin: 0; font-size: 1.16em; line-height: 1.38; opacity: 0.86; }
+.shp-summe { display: flex; flex-wrap: wrap; gap: 0.5em 1em; font-size: 1.08em; opacity: 0.9; }
+.shp-hinweis { padding: 0.55em 0.8em; border-radius: 1em; font-size: 1.04em; background: color-mix(in srgb, var(--c) 12%, rgba(8, 2, 20, 0.35)); border: 1px dashed color-mix(in srgb, var(--c) 38%, transparent); }
+
+.shp-shop { min-width: 0; }
+.shp-liste { list-style: none; display: flex; flex-direction: column; gap: 0.6em; margin: 0; padding: 0; }
+.shp-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.55em 0.75em; padding: 0.65em 0.75em; border-radius: 1.4em; background: rgba(8, 2, 20, 0.4); border: 1.5px solid color-mix(in srgb, var(--z) 34%, transparent); animation: shp-rein 0.35s var(--spring) both; }
+.shp-item.max { border-color: var(--z); box-shadow: 0 0 0.9em color-mix(in srgb, var(--z) 26%, transparent); }
+.shp-ico { display: grid; place-items: center; width: 3.4em; height: 3.4em; border-radius: 50%; background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--z) 38%, #fff), rgba(28, 10, 52, 0.92) 72%); border: 1.5px solid color-mix(in srgb, var(--z) 55%, transparent); }
+.shp-ico .ico { width: 2.4em; height: 2.4em; }
+.shp-mitte { display: flex; flex-direction: column; gap: 0.25em; min-width: 0; }
+.shp-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 0.5em; }
+.shp-titel b { font-size: 1.28em; line-height: 1.12; }
+.shp-titel em { font-style: normal; font-size: 0.95em; font-weight: 700; color: color-mix(in srgb, var(--z) 60%, #fff); }
+.shp-text { margin: 0; font-size: 1em; line-height: 1.3; opacity: 0.8; }
+.shp-wirk { font-size: 0.92em; opacity: 0.72; line-height: 1.25; }
+.shp-pips { display: inline-flex; gap: 0.22em; }
+.shp-pips i { width: 1.15em; height: 0.45em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); border: 1px solid color-mix(in srgb, var(--z) 42%, transparent); }
+.shp-pips i.an { background: linear-gradient(90deg, #fff, var(--z)); box-shadow: 0 0 0.4em var(--z); }
+.shp-preis { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25em; }
+.shp-kauf { display: inline-flex; align-items: center; gap: 0.25em; min-height: 2.7em; padding: 0.15em 0.8em 0.15em 0.35em; border-radius: 999px; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.3em; color: #14260a; background: linear-gradient(180deg, #fff3b0, #ffd35a); border: 1.5px solid #fff; box-shadow: 0 0.2em 0.7em rgba(8, 2, 20, 0.4); touch-action: manipulation; transition: transform 0.22s var(--spring); }
+.shp-kauf .ico { width: 1.5em; height: 1.5em; }
+.shp-kauf small { font-family: Fredoka, sans-serif; font-size: 0.62em; font-weight: 700; opacity: 0.75; }
+.shp-kauf:active { transform: scale(0.94); }
+.shp-kauf[disabled] { color: rgba(255, 255, 255, 0.52); background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.18); box-shadow: none; }
+.shp-kauf.nein { animation: erf-nein 0.36s ease; }
+.shp-max { font-size: 1.02em; font-weight: 700; color: #b8ffca; white-space: nowrap; }
+@keyframes shp-rein { from { opacity: 0; transform: translateY(0.5em); } to { opacity: 1; transform: none; } }
+@keyframes erf-nein { 0%, 100% { transform: none; } 25% { transform: translateX(-0.35em); } 75% { transform: translateX(0.35em); } }
+@media (min-width: 720px) {
+  .shp-liste { max-height: 62vh; overflow-y: auto; padding-right: 0.25em; scrollbar-width: thin; }
+  .shp-item { grid-template-columns: auto minmax(0, 1fr) auto; }
+}
+@media (prefers-reduced-motion: reduce) { .shp-item { animation: none; } }

@@ -169,6 +169,13 @@ export const builtin = {
   reflect: (i: any, n: any) => ops.sub(i, ops.mul(2 * builtin.dot(n, i), n)),
   transpose: (m: Mat) => { const e: number[] = []; for (let c = 0; c < m.n; c++) for (let r = 0; r < m.n; r++) e.push(m.e[r * m.n + c]); return new Mat(m.n, e); },
 };
+/** A texture for `texture2D`: whatever is set into a `sampler2D` uniform – any object with `sample(u, v)` giving the four channels (filtering,
+ * wrapping and where the texels come from are the caller's business; tools/vorschau-welt.mts bakes the ground's picture this way). */
+export interface Sampler { sample(u: number, v: number): number[] }
+(builtin as Record<string, unknown>).texture2D = (s: Sampler, uv: number[]) => {
+  if (!s || typeof s.sample !== 'function') throw new Error('glsl: texture2D on a sampler that was never set');
+  return s.sample(uv[0], uv[1]);
+};
 
 const sw = {
   s2: (a: number[], i: number, j: number) => [a[i], a[j]],
@@ -264,6 +271,9 @@ const BUILTIN_TYPE: Record<string, (args: Type[]) => Type> = {
   length: () => 'float', distance: () => 'float', dot: () => 'float', fwidth: (a) => a[0], dFdx: (a) => a[0], dFdy: (a) => a[0],
   cross: () => 'vec3', transpose: (a) => a[0],
 };
+// textures: a `sampler2D` uniform or parameter holds a `Sampler` (see above), `texture2D` gives a vec4
+TYPES.add('sampler2D');
+BUILTIN_TYPE.texture2D = () => 'vec4';
 const PREDECLARED: Record<string, Type> = {
   modelMatrix: 'mat4', viewMatrix: 'mat4', modelViewMatrix: 'mat4', projectionMatrix: 'mat4', normalMatrix: 'mat3', cameraPosition: 'vec3',
   position: 'vec3', normal: 'vec3', uv: 'vec2', gl_Position: 'vec4', gl_FragColor: 'vec4', gl_FragCoord: 'vec4', gl_FrontFacing: 'bool',

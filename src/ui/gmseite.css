@@ -1,0 +1,12 @@
+/* Der gemeinsame Baukasten der GM-Seiten Planeten / Artefakte / Testprofile / Freischaltungen (src/ui/gmseite.ts), auf gm.css und
+   gmbegegnungen.css: nur, was dort fehlt. Größen in em der Grundgröße des Overlays wie dort (Handy hochkant 375 px ≈ 39 em). */
+
+/* Reiter: so viele Spalten wie Reiter (auf dem Handy höchstens zwei je Zeile, ab 3 Reitern also zwei Zeilen) */
+.gs-tabs { grid-template-columns: repeat(min(var(--n, 2), 2), minmax(0, 1fr)); border-radius: 1.8em; }
+.gs-tabs .gb-tab { font-size: 1.35em; }
+@media (min-width: 640px) { .gs-tabs { grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); border-radius: 999px; } }
+
+/* eine Auswahl aus mehreren Möglichkeiten darf umbrechen */
+.gs-seg { flex-wrap: wrap; border-radius: 1.6em; }
+.gs-seg .gb-opt { font-family: Fredoka, sans-serif; font-weight: 700; font-size: 1.3em; }
+.gs-col .gb-in > .gb-row > .gb-btn { flex: 1 1 8em; }

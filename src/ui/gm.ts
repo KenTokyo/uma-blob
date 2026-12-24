@@ -5,7 +5,11 @@
  *     or the small SHA-256 below where the browser has none, e.g. a page opened over plain http in the home network). A wrong code shakes the field and
  *     knocks dully; after five wrong codes the field waits 30 s,
  *   - the area itself (`mountGmArea`), straight away when this device is unlocked already: the "Monster-Regler" (the alien workshop, `Hud.workshop`,
- *     whose "Zurück" comes back here), "Begegnungen" (stages, guardians, encounters: src/ui/gmbegegnungen.ts, `Hud.gmEncounters`), a dimmed place for the balance controls that come later, "Code ändern" and "Abmelden".
+ *     whose "Zurück" comes back here), "Begegnungen" (stages, guardians, encounters: src/ui/gmbegegnungen.ts, `Hud.gmEncounters`), "Charakter" (the player's blob:
+ *     src/ui/gmcharakter.ts, `Hud.gmCharacter`), "Kampfanalyse", "Planeten", "Artefakte", "Testprofile & Seed", "Freischaltungen" (src/ui/gmplaneten.ts,
+ *     gmartefakte.ts, gmprofile.ts, gmfreischalt.ts), "Karten-Editor" (src/ui/gmkarte.ts: the area builds it into its own sheet and
+ *     builds itself again when it closes), "Namensliste" (Lowkey's names for coming aliens and their concepts: src/ui/gmnamen.ts, built into the same
+ *     sheet like the map editor), "Code ändern" and "Abmelden".
  * What is saved, in `localStorage` under `ab.gm.v1`: whether this device is unlocked, the hash of a changed code, and the count of wrong codes / the end of
  * the wait. Honest about it: without a server this holds on this one device only. It keeps players out of the controls, it is no real lock — anyone who
  * knows the browser's tools can open it. A real guard for every player needs accounts and a server (the owner's decision).
@@ -14,6 +18,13 @@ import type { Audio } from '../audio/audio.ts';
 import type { UiFx } from './uivfx/fx.ts';
 import { ICON } from './icons.ts';
 import { chevron, lock } from './lobbyicons.ts';
+import { mountGmRun } from './gmrun.ts';
+import { mountGmKarte } from './gmkarte.ts';
+import { mountGmBoss } from './gmboss.ts';
+import { mountGmNamen, namenIcon } from './gmnamen.ts';
+import { mountGmGalaxien } from './gmgalaxien.ts';
+import type { Portraits } from './icons.ts';
+import { gmRechteGeaendert, registriereGm, setzeVollzugriff, vollzugriffSchalter } from '../game/gmrechte.ts';
 import './gm.css';
 
 export const GM_KEY = 'ab.gm.v1';
@@ -112,6 +123,8 @@ const codeHash = (s: GmStore) => s.hash ?? GM_DEFAULT_HASH;
 
 /** this device is unlocked (until "Abmelden") */
 export const gmUnlocked = () => load().open === true;
+// „Vollzugriff“ (src/game/gmrechte.ts) fragt hier, ob das Gerät entsperrt ist – so importiert gmrechte.ts nichts und es entsteht kein Kreis
+registriereGm(gmUnlocked);
 /** milliseconds the code field still waits after five wrong codes (0: it does not) */
 export const gmWait = () => Math.max(0, (load().until ?? 0) - now());
 /** wrong codes left before the wait */
@@ -122,7 +135,7 @@ export async function gmTry(code: string): Promise<'ok' | 'wrong' | 'locked'> {
   if (gmWait() > 0) return 'locked';
   const hash = GM_CODE.test(code) ? await sha256Hex(code) : '';
   const s = load();
-  if (hash && hash === codeHash(s)) { save({ ...s, open: true, fails: 0, until: 0 }); return 'ok'; }
+  if (hash && hash === codeHash(s)) { save({ ...s, open: true, fails: 0, until: 0 }); gmRechteGeaendert(); return 'ok'; }
   const fails = (s.fails ?? 0) + 1;
   if (fails >= GM_MAX_FAILS) { save({ ...s, fails: 0, until: now() + GM_LOCK_MS }); return 'locked'; }
   save({ ...s, fails, until: 0 });
@@ -141,7 +154,7 @@ export async function gmChangeCode(old: string, next: string, again: string): Pr
 }
 
 /** "Abmelden": the next way in asks for the code again (a changed code stays) */
-export function gmLogout() { save({ ...load(), open: false }); }
+export function gmLogout() { save({ ...load(), open: false }); gmRechteGeaendert(); }
 
 // ---------------------------------------------------------------- the two sheets
 export interface GmDeps {
@@ -159,6 +172,41 @@ export interface GmAreaDeps extends GmDeps {
   monster(): void;
   /** "Begegnungen": stages, guardians, random encounters and their mutations (src/ui/gmbegegnungen.ts; its "Zurück" comes back to the area) */
   encounters(): void;
+  pois(): void;
+  testkampf(): void;
+  fortschritt(): void;
+  /** "Charakter": the player's blob – look with a 3D preview, start parts, mutations, values, abilities (src/ui/gmcharakter.ts; its "Zurück" comes back) */
+  character(): void;
+  /** "Kampfanalyse": damage per second, damage per ability, causes of death, fight length; the last runs and a quick test without a picture
+   * (src/ui/gmkampf.ts; its "Zurück" comes back to the area) */
+  kampf?(): void;
+  /** "Planeten": every planet's profile – climate, world rules, difficulty, enemies per species, waves, artefacts, test run (src/ui/gmplaneten.ts) */
+  planeten?(): void;
+  /** "Artefakte": effect, drop chance, rarity and planets of each artefact, the planet × artefact matrix (src/ui/gmartefakte.ts) */
+  artefakte?(): void;
+  /** "Testprofile & Seed": the seed, named test profiles saved / loaded / compared (src/ui/gmprofile.ts) */
+  profile?(): void;
+  /** "Freischaltungen": planets open / locked, lobby level and currencies, mutations, bestiary, simulated progress (src/ui/gmfreischalt.ts) */
+  freischalt?(): void;
+  /** "Karten-Editor": the map of a planet in cells (src/ui/gmkarte.ts). Without it the area opens the editor in its own sheet and comes back by itself. */
+  karte?(): void;
+  /** "Bosseditor": the boss at the end of a planet – values, phases, abilities, brood, healing, planets, 3D preview (src/ui/gmboss.ts).
+   * Without it the area opens the page in its own sheet and comes back by itself (like the "Karten-Editor"). */
+  boss?(): void;
+  /** "Namensliste": Lowkey's 30 names, free or taken, and the concept cards (src/ui/gmnamen.ts). Without it the area opens the page in its own
+   * sheet and comes back by itself (like the "Bosseditor"). */
+  namen?(): void;
+  run?(): void;
+  /** "Stationen" (Auftrag 005 Schritt 2): Name, Typ, Gegner, Schwierigkeit und Dropchancen je Planet und Station (src/ui/gmstationen.ts). */
+  stationen?(): void;
+  /** "Erfahrung & Levelkurve" (Gespräch 14): Kurve, Gegner-XP, Welleneditor und Balancing-Übersicht (src/ui/gmerfahrung.ts). */
+  erfahrung?(): void;
+  /** "Galaxien" (Overnight 01): drei Galaxien, Schwellen, Planeten, Meilensteine, Filter und Fortschrittsrechner. */
+  galaxien?(): void;
+  /** "NPCs" (Auftrag 006 Schritt 3): NPC-Katalog und Begegnungs-Editor (src/ui/gmnpc.ts). */
+  npcs?(): void;
+  /** the pictures of the species (the HUD's portraits) for the "Namensliste"; without them a coloured ball stands there */
+  art?: Pick<Portraits, 'species'>;
   /** "Abmelden": lock this device again and go back to the lobby */
   logout(): void;
 }
@@ -316,6 +364,11 @@ export function mountGmCode(root: HTMLElement, d: GmCodeDeps): () => void {
   };
 }
 
+/** the switch "Vollzugriff" (src/game/gmrechte.ts): every planet open while this device is unlocked; off = the game as a player with the saved Freischalt state */
+const vollHtml = (on: boolean) => `<button class="gm-row gm-voll${on ? ' on' : ''}" type="button" role="switch" aria-checked="${on}" data-gm="voll">
+          <span class="gm-ico">${ICON.planet()}</span><span class="gm-txt"><b>Vollzugriff</b><small>Alle Planeten offen, solange du angemeldet bist. Aus = du siehst das Spiel wie ein Spieler mit deinem Freischalt-Stand.</small></span><span class="gm-knob" aria-hidden="true"></span>
+        </button>`;
+
 /** the area as markup */
 export function gmAreaHtml(): string {
   const back = (cls: string) => `<button class="${cls}" type="button" data-back aria-label="Zurück in die Lobby"><span class="gm-back-ico">${chevron('left')}</span><span class="gm-back-txt">Zurück in die Lobby</span><kbd class="gm-key" aria-hidden="true">Esc</kbd></button>`;
@@ -338,10 +391,59 @@ export function gmAreaHtml(): string {
           <button class="gm-tile" type="button" data-gm="begegnungen" style="--c:#ff9ac0">
             <span class="gm-ico">${ICON.target()}</span><span class="gm-txt"><b>Begegnungen</b><small>Stufen, Wächter, Zufalls-Begegnungen und Mutationen</small></span><span class="gm-chev">${chevron('right')}</span>
           </button>
-          <div class="gm-tile gm-later" role="note" style="--c:#ffd35a">
-            <span class="gm-ico">${ICON.kraft()}</span><span class="gm-txt"><b>Weitere Balance-Regler</b><small>kommen bald</small></span>
-          </div>
+          <button class="gm-tile" type="button" data-gm="pois" style="--c:#67eadb">
+            <span class="gm-ico">${ICON.sprout()}</span><span class="gm-txt"><b>Orte</b><small>Kreaturen an Teich &amp; Co. · Art, Werte, Position, an/aus</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="charakter" style="--c:#6affa0">
+            <span class="gm-ico">${ICON.heart()}</span><span class="gm-txt"><b>Charakter</b><small>Dein Blob: Aussehen, Teile, Mutationen, Werte und Fähigkeiten</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="kampf" style="--c:#ffc062">
+            <span class="gm-ico">${ICON.sword()}</span><span class="gm-txt"><b>Kampfanalyse</b><small>Schaden pro Sekunde, je Fähigkeit, Todesursachen, Dauer und Schnelltest</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="run" style="--c:#7affd8">
+            <span class="gm-ico">${ICON.planet()}</span><span class="gm-txt"><b>Run &amp; Testkämpfe</b><small>Regeln beim Stationswechsel und Startwerte für Testkämpfe</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="testkampf" style="--c:#7affd8">
+            <span class="gm-ico">${ICON.target()}</span><span class="gm-txt"><b>Testkampf</b><small>Balancing · Profile A–D, gleiche Seeds, Vergleich und CSV</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="fortschritt" style="--c:#7affd8">
+            <span class="gm-ico">${ICON.sterne()}</span><span class="gm-txt"><b>Fortschritt</b><small>Balancing · Permanente Käufe, Sterne, Zeitziel und Testvariante Overnight 02</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="galaxien" style="--c:#b46cff">
+            <span class="gm-ico">${ICON.planet()}</span><span class="gm-txt"><b>Galaxien</b><small>Overnight 01: 3 Galaxien, Planetensterne, Schwellen, Meilensteine, Filter</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="planeten" style="--c:#b88aff">
+            <span class="gm-ico">${ICON.planet()}</span><span class="gm-txt"><b>Planeten</b><small>Klima, Weltregeln, Gegner je Art, Wellen und Testlauf</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="stationen" style="--c:#7affd8">
+            <span class="gm-ico">${ICON.target()}</span><span class="gm-txt"><b>Stationen</b><small>Name, Typ, Gegner, Schwierigkeit und Dropchancen je Planet und Station</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="erfahrung" style="--c:#c8a0ff">
+            <span class="gm-ico">${ICON.sterne()}</span><span class="gm-txt"><b>Erfahrung &amp; Levelkurve</b><small>Levelkurve, Gegner-XP, Welleneditor und Balancing-Übersicht aller Planeten</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="npcs" style="--c:#ffb86a">
+            <span class="gm-ico">${ICON.heart()}</span><span class="gm-txt"><b>NPCs</b><small>Händler, Artefaktsammler, Blob-Begegnungen und Stationen zuweisen</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="artefakte" style="--c:#ffd35a">
+            <span class="gm-ico">${ICON.sterne()}</span><span class="gm-txt"><b>Artefakte</b><small>Wirkung, Dropchance, Seltenheit und wo sie fallen</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="profile" style="--c:#46e0ff">
+            <span class="gm-ico">${ICON.dna()}</span><span class="gm-txt"><b>Testprofile &amp; Seed</b><small>Gleicher Seed = gleicher Kampf, Profile speichern und vergleichen</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="freischalt" style="--c:#9aff6a">
+            <span class="gm-ico">${lock()}</span><span class="gm-txt"><b>Freischaltungen</b><small>Planeten, Level, Währung, Mutationen, Bestiarium</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="karte" style="--c:#ff8a5a">
+            <span class="gm-ico">${ICON.sprout()}</span><span class="gm-txt"><b>Karten-Editor</b><small>Karten in Kästchen: Boden, Pflanzen, Gegner, Geheimnisse, Größe, Wetter</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="boss" style="--c:#ff6a6a">
+            <span class="gm-ico">${ICON.glut()}</span><span class="gm-txt"><b>Bosseditor</b><small>Der Boss am Ende: Werte, Phasen, Fähigkeiten, Brut, Heilung, Planeten</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
+          <button class="gm-tile" type="button" data-gm="namen" style="--c:#d89aff">
+            <span class="gm-ico">${namenIcon()}</span><span class="gm-txt"><b>Namensliste</b><small>Lowkeys 30 Namen: vergeben oder frei, Konzepte wie der Gwobbler</small></span><span class="gm-chev">${chevron('right')}</span>
+          </button>
         </div>
+        ${vollHtml(vollzugriffSchalter())}
         <section class="gm-panel" aria-label="Code ändern">
           <button class="gm-row" type="button" data-gm="code" aria-expanded="false"><span class="gm-ico">${lock()}</span><span class="gm-txt"><b>Code ändern</b><small>Neuer Code mit 4 bis 8 Ziffern</small></span><span class="gm-chev">${chevron('right')}</span></button>
           <div class="gm-form" data-form hidden>
@@ -357,8 +459,32 @@ export function gmAreaHtml(): string {
     </div>`;
 }
 
-/** Builds the area into `root` (the overlay the HUD opened) and returns the function that stops what it started. */
+/** Builds the area into `root` (the overlay the HUD opened) and returns the function that stops what it started. The "Karten-Editor" (src/ui/gmkarte.ts)
+ * takes the same sheet while it is open; its way back builds the area again, and the function returned stops whichever of the two is up. */
 export function mountGmArea(root: HTMLElement, d: GmAreaDeps): () => void {
+  let stop: () => void = () => {};
+  const area = () => { stop = mountAreaOnly(root, { ...d, karte: d.karte ?? karte, boss: d.boss ?? boss, run: d.run ?? run, namen: d.namen ?? namen }); };
+  const run = () => {
+    stop();
+    stop = mountGmRun(root, { audio: d.audio, fx: d.fx, back: () => { stop(); area(); } });
+  };
+  const namen = () => {
+    stop();
+    stop = mountGmNamen(root, { audio: d.audio, fx: d.fx, art: d.art, back: () => { stop(); area(); } });
+  };
+  const boss = () => {
+    stop();
+    stop = mountGmBoss(root, { audio: d.audio, fx: d.fx, back: () => { stop(); area(); } });
+  };
+  const karte = () => {
+    stop();
+    stop = mountGmKarte(root, { audio: d.audio, fx: d.fx, back: () => { stop(); area(); } });
+  };
+  area();
+  return () => stop();
+}
+
+function mountAreaOnly(root: HTMLElement, d: GmAreaDeps): () => void {
   const { audio, fx } = d;
   root.innerHTML = gmAreaHtml();
   const f = frame(root, d);
@@ -411,10 +537,77 @@ export function mountGmArea(root: HTMLElement, d: GmAreaDeps): () => void {
         fx.flash(x, y, 60, 50, '#46e0ff', 0.8, 0.4);
         d.monster();
         break;
+      case 'testkampf': case 'fortschritt':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, MINT, 0.8, 0.4);
+        d[g.dataset.gm]();
+        break;
+      case 'kampf':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#ffc062', 0.8, 0.4);
+        d.kampf?.();
+        break;
+      case 'planeten': case 'artefakte': case 'profile': case 'freischalt': {
+        const page = g.dataset.gm as 'planeten' | 'artefakte' | 'profile' | 'freischalt';
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, ({ planeten: '#b88aff', artefakte: '#ffd35a', profile: '#46e0ff', freischalt: '#9aff6a' })[page], 0.8, 0.4);
+        d[page]?.();
+        break;
+      }
+      case 'run':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, MINT, 0.8, 0.4);
+        d.run?.();
+        break;
+      case 'stationen':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#7affd8', 0.8, 0.4);
+        d.stationen?.();
+        break;
+      case 'erfahrung':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#c8a0ff', 0.8, 0.4);
+        d.erfahrung?.();
+        break;
+      case 'galaxien':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#b46cff', 0.8, 0.4);
+        d.galaxien?.();
+        break;
+      case 'npcs':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#ffb86a', 0.8, 0.4);
+        d.npcs?.();
+        break;
+      case 'namen':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#d89aff', 0.8, 0.4);
+        d.namen?.();
+        break;
+      case 'boss':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#ff6a6a', 0.8, 0.4);
+        d.boss?.();
+        break;
+      case 'karte':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#ff8a5a', 0.8, 0.4);
+        d.karte?.();
+        break;
+      case 'pois':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#67eadb', 0.8, 0.4);
+        d.pois();
+        break;
       case 'begegnungen':
         audio.play('tap', 0.8, 1.1);
         fx.flash(x, y, 60, 50, '#ff9ac0', 0.8, 0.4);
         d.encounters();
+        break;
+      case 'charakter':
+        audio.play('tap', 0.8, 1.1);
+        fx.flash(x, y, 60, 50, '#6affa0', 0.8, 0.4);
+        d.character();
         break;
       case 'code':
         audio.play('tap', 0.7, closed() ? 1.1 : 0.9);
@@ -424,6 +617,15 @@ export function mountGmArea(root: HTMLElement, d: GmAreaDeps): () => void {
         audio.play('tap', 0.6);
         void saveCode();
         break;
+      case 'voll': {
+        const on = !vollzugriffSchalter();
+        setzeVollzugriff(on);
+        g.classList.toggle('on', on);
+        g.setAttribute('aria-checked', String(on));
+        audio.play('tap', 0.7, on ? 1.15 : 0.85);
+        fx.flash(x, y, 60, 50, on ? '#9aff6a' : '#b8a8d8', 0.7, 0.4);
+        break;
+      }
       case 'logout':
         audio.play('tap', 0.8, 0.8);
         fx.flash(x, y, 60, 50, '#ff9ac0', 0.7, 0.4);

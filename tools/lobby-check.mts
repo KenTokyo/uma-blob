@@ -139,15 +139,17 @@ ok(unstyled.length === 0 && dead.length === 0, `lobby.css: ${usedClasses.size} K
 const lobby = read('src/ui/lobby.ts');
 const hud = read('src/ui/hud.ts');
 const gm = read('src/ui/gm.ts');
+ok(/if \(!canStart\(this\.planet\)\)[\s\S]*?openStartwahl\(root,[\s\S]*?weiter: [\s\S]*?openHeldenwahl\(root,[\s\S]*?d\.hooks\.start\(\)/.test(lobby),
+  'lobby.ts: Planet prüfen → Stationsauswahl → Weiter → Heldenwahl → Start');
 ok((lobby.match(/\bdata-go\b/g) ?? []).length >= 2 && !lobby.includes('data-werk') && !/werkstatt/.test(lobby) && (lobby.match(/data-gm-hold/g) ?? []).length >= 3 && !/data-x\b/.test(lobby.replace(/\/\/.*$/gm, '')), 'lobby.ts: Starten trägt data-go, die Marke data-gm-hold (verstecktes langes Drücken), keine Werkstatt, kein data-x');
 ok(/data-werk\b/.test(gm) && /data-gm="werkstatt"/.test(gm), 'gm.ts: der Knopf „Monster-Regler“ trägt data-werk (Szenen der Werkzeuge kommen so in die Werkstatt)');
 ok(/__BUILD_TIME__/.test(read('vite.config.ts')) && /declare const __BUILD_TIME__: string/.test(read('src/env.d.ts')) && /data-stamp/.test(lobby), 'Stand-Stempel: vite schreibt die Bauzeit ein (define), TypeScript kennt sie, die Lobby zeigt sie unten');
 ok(/title\(back = false\)/.test(hud) && /this\.lobby\.mount\(/.test(hud) && /Lobby\b/.test(hud), 'hud.ts: title() öffnet die Lobby');
-ok(/data-lobby/.test(hud) && /Zur Lobby/.test(hud) && /this\.h\.lobby\(\)/.test(hud), 'hud.ts: Endblatt hat „Zur Lobby“');
-ok(/dataset\.fromLobby/.test(hud) && (hud.match(/o\.dataset\.fromLobby = '1'/g) ?? []).length === 5 && (hud.match(/o\.dataset\.fromLobby = 'gm'/g) ?? []).length === 2, 'hud.ts: Einstellungen, Hilfe, Vorschau-Seiten, Code-Blatt und Game-Master-Bereich kehren in die Lobby zurück, die Werkstatt und die Seite „Begegnungen“ in den Game-Master-Bereich');
+ok(/data-lobby/.test(hud) && /Zurück zur Lobby/.test(hud) && /this\.h\.lobby\(\)/.test(hud), 'hud.ts: Endblatt hat „Zurück zur Lobby“');
+ok(/dataset\.fromLobby/.test(hud) && (hud.match(/o\.dataset\.fromLobby = '1'/g) ?? []).length === 7 && (hud.match(/o\.dataset\.fromLobby = 'gm'/g) ?? []).length >= 2 && [...hud.matchAll(/private (gm[A-Z]\w*)\(\) \{\s*\n\s*const o = this\.open\([^\n]*\n\s*o\.dataset\.fromLobby = '(\w+)'/g)].every((m) => (m[1] === 'gmCode' || m[1] === 'gmArea') === (m[2] === '1')), 'hud.ts: Einstellungen, Hilfe, Vorschau-Seiten, Archiv, Evolution, Code-Blatt und Game-Master-Bereich kehren in die Lobby zurück, die Werkstatt und jede GM-Seite (Begegnungen, Kampfanalyse …) in den Game-Master-Bereich');
 ok(!/data-a="species"/.test(hud) && !/'species'/.test(hud) && !/workshop\(false\)|workshop\(true\)/.test(hud) && (hud.match(/this\.workshop\(\)/g) ?? []).length === 1, 'hud.ts: kein Knopf „Arten“ im Spiel, die Werkstatt öffnet nur noch der Game-Master-Bereich');
 ok(/try \{\s*this\.unmount = this\.lobby\.mount\(o, back\);\s*\} catch/.test(hud) && /lobbyFallback/.test(hud), 'hud.ts: title() fängt Fehler der Lobby ab (ein schlichtes „Starten“ steht dann da)');
-ok(/toLobby\(\)/.test(read('src/game/game.ts')) && /lobby: \(\) => this\.toLobby\(\)/.test(read('src/game/game.ts')), 'game.ts: toLobby() setzt die Welt zurück und zeigt die Lobby');
+ok(/lobby: \(planet\) => this\.toLobby\(planet\)/.test(read('src/game/game.ts')), 'game.ts: Lobby-Aufruf reicht die optionale Planetenauswahl weiter');
 
 console.log(bad ? `\n${bad} Prüfung(en) nicht bestanden` : '\nLobby: alles in Ordnung');
 process.exit(bad ? 1 : 0);

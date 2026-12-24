@@ -4,10 +4,22 @@ import '@fontsource/fredoka/600.css';
 import '@fontsource/fredoka/700.css';
 import '@fontsource/lilita-one/400.css';
 import './ui/style.css';
+import { startUpdates } from './ui/updates.ts';
 import { Game } from './game/game.ts';
 import { loadAliens } from './game/aliens.ts';
+import { ladePois } from './game/pois.ts';
 import { loadEncounters } from './game/encounters.ts';
-import { mountChat } from './ui/chat.ts';
+import { loadAlienSets } from './game/alienSets.ts';
+import { loadPlanets } from './game/planetprofile.ts';
+import { loadBlob } from './game/blobprofile.ts';
+import { loadBoss } from './game/boss.ts';
+import { loadKarten } from './game/karte.ts';
+import { ladeStationen, ladeStationenGm } from './game/stationen.ts';
+import { ladeErfahrung } from './game/erfahrung.ts';
+import { chatDock, mountChat } from './ui/chat.ts';
+import { mountGmTest } from './ui/gmtest.ts';
+import { dockGmLiveChat, mountGmLive } from './ui/gmlive.ts';
+import { mountBeenden } from './ui/beenden.ts';
 
 const host = document.getElementById('app')!;
 const canvas = document.getElementById('world') as HTMLCanvasElement;
@@ -15,8 +27,23 @@ const fps = document.getElementById('fps')!;
 fps.hidden = gameStore.getItem('ab.fps') === '0';
 
 loadAliens();
+loadAlienSets();
 loadEncounters();
+ladePois();
+loadPlanets();
+loadBlob();
+loadBoss();
+loadKarten();
+ladeStationen();
+ladeStationenGm();
+ladeErfahrung();
 const game = new Game(canvas, host);
+// the GM test bar in a run (Gespräch 6): builds nothing on a player's device, see src/ui/gmtest.ts
+mountGmTest(game, host);
+// the GM live bar (Gespräch 1, Schritt 6): only in a GM test run (game.gmRun), see src/ui/gmlive.ts
+mountGmLive(game, host, { canvas });
+// Gespräch 8: „Beenden“ oben links in jedem Lauf (auch über der Level-up-Wahl), mit Rückfrage zurück in die Lobby, see src/ui/beenden.ts
+mountBeenden(game, host);
 
 // The keyboard can change the visual viewport many times without resizing the canvas.
 let width = 0, height = 0, density = 0;
@@ -30,6 +57,7 @@ const size = () => {
 window.addEventListener('resize', size);
 window.visualViewport?.addEventListener('resize', size);
 size();
+startUpdates(host, __BUILD_ID__, size);
 
 let raf = 0;
 let last = 0;
@@ -100,7 +128,9 @@ window.addEventListener('keydown', (e) => {
 // KI-Chat to NoteTree (button, F2): the game holds while it is open
 let standing = () => {};
 const ready = new Promise<void>((done) => (standing = done));
-mountChat(game, host, canvas, () => { if (!raf) { last = performance.now(); schedule(); } }, () => rate, ready);
+const chat = mountChat(game, host, canvas, () => { if (!raf) { last = performance.now(); schedule(); } }, () => rate, ready);
+// Gespräch 1, Schritt 7: der Chat-Knopf der GM-Live-Leiste öffnet denselben Chat (die Leiste wartet mit dem Knopf, bis er hier angedockt ist)
+dockGmLiveChat(chatDock(chat, host));
 
 /** The real 3D planet of the start lobby (src/ui/lobby3d.ts): a chunk of its own, loaded while the game boots. It puts a small canvas on the lobby's stage
  * and builds every program of the five planets now, behind the loading screen, so the lobby does not stutter when it opens. If the chunk cannot be had or

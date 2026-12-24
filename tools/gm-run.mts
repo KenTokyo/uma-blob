@@ -6,7 +6,8 @@
  *  - a lobby that cannot be built leaves a plain "Starten"; a plug-in that fails does not take the lobby with it
  *  - gm.css: braces, animations, loops only over transform/opacity, every class styled and used
  *  - at the end nothing listens and nothing runs. */
-import { registerHooks } from 'node:module';
+import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { FakeEl, FakeEvent, installDom } from './minidom.mts';
@@ -14,6 +15,8 @@ import { FakeEl, FakeEvent, installDom } from './minidom.mts';
 registerHooks({
   load(url, ctx, next) {
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+    // das geteilte spiel-kit (TypeScript in node_modules): Node entfernt dort die Typen nicht von selbst
+    if (url.includes('/node_modules/') && url.endsWith('.ts')) return { format: 'module', source: stripTypeScriptTypes(readFileSync(fileURLToPath(url), 'utf8')), shortCircuit: true };
     return next(url, ctx);
   },
 });
@@ -132,8 +135,10 @@ hud.title(); wait();
 ok(!!lobbyOverlay() && lobbyOverlay()!.querySelectorAll('[data-tile]').length === TILES.length && TILES.length === 9 && !lobbyOverlay()!.querySelector('[data-tile="werkstatt"], [data-werk]'), 'Lobby: neun Kacheln, keine Werkstatt');
 ok(!lobbyOverlay()!.textContent.includes('Game Master') && !lobbyOverlay()!.querySelector('[data-gm]'), 'Lobby: für Spieler kein sichtbarer Game-Master-Knopf');
 const hudSrc = read('src/ui/hud.ts');
-const corner = hudSrc.match(/<nav class="corner">([\s\S]*?)<\/nav>/)?.[1] ?? '';
-ok(!!corner && !/species|Arten/.test(corner) && (corner.match(/<button/g) ?? []).length === 2 && /data-a="settings"/.test(corner) && /data-a="build"/.test(corner), 'Spiel-HUD: oben nur Einstellungen und Mutationen, kein Knopf „Arten“');
+// Gespräch 10, Schritt 4: oben die Einstellungen, die Mutationen links bei den Werten (antippen zeigt sie genauer)
+const top = hudSrc.match(/<div class="top-main"[^>]*>([\s\S]*?)<div class="meters">/)?.[1] ?? '';
+const werte = hudSrc.match(/<aside class="werte[^>]*>([\s\S]*?)<\/aside>/)?.[1] ?? '';
+ok(!!top && !!werte && !/species|Arten/.test(top + werte) && (top.match(/<button/g) ?? []).length === 1 && /data-a="settings"/.test(top) && /data-a="build"/.test(werte), 'Spiel-HUD: oben nur Einstellungen, links die Mutationen, kein Knopf „Arten“');
 ok(!/'species'/.test(hudSrc) && /data-a="pause"/.test(hudSrc) && /data-x="lobby"/.test(hudSrc), 'Spiel-HUD: kein Weg „species“ mehr; Pause und ihr „Zur Lobby“ bleiben');
 ok(!/data-a="species"|workshop\(/.test(read('src/game/game.ts') + read('src/main.ts')), 'game.ts / main.ts: keine Taste und kein Knopf öffnet die Werkstatt im Spiel');
 
@@ -194,8 +199,8 @@ ok(!!a && !codeSheet() && a.dataset.fromLobby === '1' && !hud.lobby.isOpen && gm
 ok(audio.played.some((p) => p[0] === 'reveal'), 'richtiger Code: vorhandener Klang „reveal“');
 ok(q(a!, 'h1').textContent === 'Game Master' && q(a!, '.gm-title p').textContent.length > 20, 'Bereich: Kopf „Game Master“ mit einem Satz');
 ok(!!a!.querySelector('button[data-gm="werkstatt"]') && q(a!, '[data-gm="werkstatt"]').textContent.includes('Monster-Regler'), 'Bereich: Knopf „Monster-Regler“');
-const later = q(a!, '.gm-later');
-ok(later.tag === 'div' && later.textContent.includes('Weitere Balance-Regler') && later.textContent.includes('kommen bald') && !later.querySelector('button'), 'Bereich: abgeblendeter Platzhalter „Weitere Balance-Regler kommen bald“ – kein Knopf');
+// the dimmed "Weitere Balance-Regler – kommen bald" gave way to the real pages (Gespräch 1, Welle 2)
+ok(!a!.querySelector('.gm-later') && ['planeten', 'artefakte', 'profile', 'freischalt'].every((k) => !!a!.querySelector(`button[data-gm="${k}"]`)), 'Bereich: Kacheln Planeten, Artefakte, Testprofile, Freischaltungen statt „kommen bald“');
 ok(!!a!.querySelector('[data-gm="code"]') && !!a!.querySelector('[data-gm="logout"]') && a!.querySelectorAll('[data-back]').length === 2, 'Bereich: „Code ändern“, „Abmelden“, zwei Wege zurück');
 ok(a!.textContent.includes('nur auf diesem Gerät'), 'Bereich: ehrlicher Hinweis, dass ohne Server alles nur auf diesem Gerät gilt');
 ok(dom.windowListeners('keydown') === 1, 'nur der Bereich lauscht auf Tasten');
@@ -203,7 +208,7 @@ ok(dom.windowListeners('keydown') === 1, 'nur der Bereich lauscht auf Tasten');
 // Monster-Regler → the workshop → back to the area → back to the lobby
 q(a!, '[data-gm="werkstatt"]').click();
 const w = workshop();
-ok(!!w && !area() && w.querySelectorAll('.alien').length === 6 && !events.includes('pause:true'), '„Monster-Regler“ öffnet die Alien-Werkstatt mit allen sechs Arten');
+ok(!!w && !area() && w.querySelectorAll('.alien').length === 9 && !events.includes('pause:true'), '„Monster-Regler“ öffnet die Alien-Werkstatt mit allen neun Arten');
 q(w!, '[data-more="nippel"]').click();
 q(w!, '[data-back]').click();
 q(w!, '[data-x]').click();

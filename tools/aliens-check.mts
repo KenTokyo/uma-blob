@@ -16,8 +16,9 @@ import { BASE_SPECIES, GROUPS, SPECIES, type Species } from '../src/game/data.ts
 import { FARBE_IDS, GEBIET_FARBE, VARIANT_IDS, farbeChoiceOf, farbeFor, paintOf, setFarbe, setGebiet, setVariant, variantOf, type FarbeChoice, type VariantChoice, type VariantId } from '../src/game/aliens.ts';
 import { BEHAVIOUR_RANGE, FACTORY_SLOTS, FIELDS, FIELD_IDS, MODS, MODS_BY_SLOT, SLOT_IDS, clampField, STORAGE_KEY, anyChanged, baseBehaviour, behaviourOf, factorySlot, flagOf, isBehaviourChanged, isSlotChanged, loadAliens, modsOf, patchOf, resetAlien, resetAll, setBehaviour, setField, setFlag, setSlot, slotOf, type FieldId, type ModId, type SlotId } from '../src/game/aliens.ts';
 import { HALF_X, HALF_Z, OBSTACLES, groundHeight } from '../src/game/layout.ts';
-import { HYPNO, Sim, type Enemy, type Ev, type Fighter } from '../src/game/sim.ts';
+import { HYPNO, POI_WAVE, Sim, type Enemy, type Ev, type Fighter } from '../src/game/sim.ts';
 import { flatSet } from '../src/game/encounters.ts';
+import { helpBlob } from '../src/game/blobprofile.ts';
 import { Beetle } from '../src/creatures/beetles.ts';
 import { spiralGeo, warmUp } from '../src/creatures/modparts.ts';
 import type { NipRig } from '../src/creatures/nippel.ts';
@@ -25,9 +26,16 @@ import type { NipRig } from '../src/creatures/nippel.ts';
 const mem = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } }; };
 /** the level as before stages: every group at once, no guardians (src/game/encounters.ts `flatSet`) – these checks want every species at hand */
 const ALL = { set: flatSet() };
+/** Gespräch 10: Heilen und Teilen sind im Werk aus – Prüfungen, die sie benutzen, bauen ihren Lauf mit helpBlob() (das Werk mit beiden an) */
+const HELP = () => ({ ...ALL, blob: helpBlob() });
 let bad = 0;
 const ok = (cond: boolean, text: string) => { console.log(`${cond ? '✓' : '✗'} ${text}`); if (!cond) bad++; };
 const alive = (sim: Sim, sp: Species) => sim.enemies.filter((e) => e.sp === sp && e.alive && !e.dummy);
+/** ein lebendes Exemplar einer Art (Gespräch 2: schimmerfalter/-kriecher stehen nicht mehr im Werk-Level – dann frisch beschworen) */
+const firstOf = (sp: Species) => {
+  const s0 = new Sim(7, ALL);
+  return alive(s0, sp)[0] ?? (s0 as unknown as { spawn: (sp: Species, x: number, z: number, level: number, group: number) => Enemy }).spawn(sp, 0, 0, 1, 0);
+};
 
 const store = mem();
 loadAliens(store);
@@ -283,7 +291,7 @@ quiet();
   const e3 = alive(new Sim(7, ALL), 'falter')[0]; const b3 = new Beetle(e3); b3.update(1 / 60, e3, 0);
   ok(wingsOf(b3).every((w) => !w.pivot.visible) && up(b3, e3) < 0.05, 'Falter ohne „fliegt“ läuft ohne Flügel am Boden');
   quiet();
-  for (const sp of Object.keys(BASE_SPECIES) as Species[]) { const q = alive(new Sim(7, ALL), sp)[0]; const bb = new Beetle(q); for (let i = 0; i < 10; i++) bb.update(1 / 60, q, i / 60); }
+  for (const sp of Object.keys(BASE_SPECIES) as Species[]) { const s0 = new Sim(7, ALL); const q = alive(s0, sp)[0] ?? (s0 as unknown as { spawn: (...a: unknown[]) => typeof s0.enemies[number] }).spawn(sp, 0, 0, 1, 0); const bb = new Beetle(q); for (let i = 0; i < 10; i++) bb.update(1 / 60, q, i / 60); }
   ok(true, 'alle fünf Käfer lassen sich bauen und bewegen');
 }
 
@@ -291,7 +299,7 @@ quiet();
 const extreme = (name: string, set: (sp: Species) => void, seed = 11) => {
   quiet();
   for (const sp of Object.keys(BASE_SPECIES) as Species[]) set(sp);
-  const sim = new Sim(seed, ALL);
+  const sim = new Sim(seed, HELP());
   const dt = 1 / 60; let t = 0, nan = false;
   while (!sim.over && t < 600) {
     sim.step(dt); t += dt; sim.events.length = 0;
@@ -299,9 +307,11 @@ const extreme = (name: string, set: (sp: Species) => void, seed = 11) => {
     if (sim.main.hp / sim.main.max < 0.5) sim.heal();
     if (sim.enemies.some((e) => !Number.isFinite(e.x) || !Number.isFinite(e.z) || !Number.isFinite(e.hp))) { nan = true; break; }
     if (Math.floor(t * 60) % 600 === 0 && sim.enemies.filter((e) => e.alive && e.aggro).length >= 3) sim.split();
+    if (sim.specialReady) sim.useSpecial();
   }
   const sane = [sim.xp, sim.dna, sim.kills, sim.time, ...sim.blobs.flatMap((b) => [b.hp, b.max, b.x, b.z])].every(Number.isFinite) && sim.enemies.every((e) => Number.isFinite(e.max) && Number.isFinite(e.r));
-  const clean = sim.over !== 'win' || !sim.enemies.some((e) => e.alive);
+  // POI-Gegner (z. B. der Schimmerläufer am Teich) halten den Sieg nicht auf – sie zählen hier wie in der Sim nicht mit
+  const clean = sim.over !== 'win' || !sim.enemies.some((e) => e.alive && (e as { wave?: number }).wave !== POI_WAVE);
   ok(!nan && !!sim.over && sane && clean, `Extremwerte „${name}“: Level endet (${sim.over ?? 'HÄNGT'} nach ${sim.time.toFixed(0)} s, Level ${sim.level}), keine ungültigen Zahlen`);
 };
 const all = (f: (sp: Species) => void) => f;
@@ -312,7 +322,8 @@ extreme('lauter Riesen am Boden', all((sp) => { setField(sp, 'r', 1.2); setField
 quiet();
 
 //////////////////////////////////////////////////////////////// step 3: the five slots
-const SPECIES_ALL = Object.keys(BASE_SPECIES) as Species[];
+// Gespräch 2: die neuen UMA-Arten (70) haben eigene Prüfläufe; dieser alte Werkstatt-Test prüft weiter die neun Grundarten
+const SPECIES_ALL = (Object.keys(BASE_SPECIES) as Species[]).filter((sp) => !(BASE_SPECIES[sp] as { rig?: string }).rig);
 type Hurt = (e: Enemy, d: number, c: boolean, s: string, x: number, z: number, k: number) => void;
 /** a blow on an enemy as the blob would land it (from `fx`/`fz`) */
 const hurtE = (sim: Sim, e: Enemy, d: number, src = 'tackle', fx = e.x - 1, fz = e.z, k = 1) => (sim as unknown as { hurtEnemy: Hurt }).hurtEnemy(e, d, false, src, fx, fz, k);
@@ -321,7 +332,9 @@ const setMods = (sp: Species, mods: Partial<Record<SlotId, ModId>>) => { for (co
 // ---- the list of changes
 {
   ok(SLOT_IDS.join() === 'kopf,koerper,hand,ruecken,fuesse,spezial', 'sechs Plätze: Kopf, Körper, Hand, Rücken, Füße, Spezial');
-  ok(SLOT_IDS.every((s) => MODS_BY_SLOT[s].length >= 3 && MODS_BY_SLOT[s].length <= 5), `je Platz 3–5 Veränderungen (${SLOT_IDS.map((s) => MODS_BY_SLOT[s].length).join('/')}), zusammen ${MODS.length} (20 + die fünf Merkmale des Nippelzwickers + Blutzwicker)`);
+  ok(SLOT_IDS.every((s) => MODS_BY_SLOT[s].length >= 3 && MODS_BY_SLOT[s].length <= 8), `je Platz 3–8 Veränderungen (${SLOT_IDS.map((s) => MODS_BY_SLOT[s].length).join('/')}), zusammen ${MODS.length} (20 + die fünf Merkmale des Gribbers + Blutzwicker + 11 aus Lowkeys Namensliste)`);
+  const G5 = ['kreisch', 'schwabbel', 'elektro', 'fress', 'wuerg', 'kamm', 'schleier', 'trampel', 'zickzack', 'schreck', 'unbeugsam'];
+  ok(G5.every((id) => MODS.find((m) => m.id === id)?.pate) && SLOT_IDS.every((s) => MODS_BY_SLOT[s].some((m) => G5.includes(m.id))), `Gespräch 5: ${G5.length} neue Teile, jedes mit Paten aus der Namensliste (${MODS.filter((m) => m.pate).map((m) => `${m.name}/${m.pate}`).join(', ')}), jeder Platz hat mindestens eins`);
   ok(new Set(MODS.map((m) => m.id)).size === MODS.length && MODS.every((m) => /^[a-z]{3,12}$/.test(m.id) && m.name && m.text.length > 10 && /^#[0-9a-f]{6}$/.test(m.colour)), 'jede Veränderung: eigene kurze ID, Name, Satz, Farbe');
   quiet();
   ok(SPECIES_ALL.filter((sp) => sp !== 'nippel').every((sp) => !SPECIES[sp].mods && SLOT_IDS.every((s) => slotOf(sp, s) === null)) && !anyChanged(), 'Standard: alle Plätze der fünf Käfer leer, nichts verändert');
@@ -364,7 +377,8 @@ interface Bag { sim: Sim; e: Enemy; b: Fighter; pin: boolean; px: number; pz: nu
 const bag = (sp: Species, dist: number, mods: Partial<Record<SlotId, ModId>> = {}, fields: Partial<Record<FieldId, number>> = {}, buddy?: Species): Bag => {
   quiet(); setMods(sp, mods);
   for (const [f, v] of Object.entries(fields)) setField(sp, f as FieldId, v as number);
-  const sim = new Sim(7, ALL); sim.swarmed = true;
+  // mit helpBlob(): einige Prüfungen im Sack heilen oder teilen (sonst ändert das Profil hier nichts)
+  const sim = new Sim(7, HELP()); sim.swarmed = true;
   const e = alive(sim, sp)[0];
   const pal = buddy ? alive(sim, buddy)[0] : undefined;
   for (const o of sim.enemies) if (o !== e && o !== pal) o.alive = false;
@@ -577,12 +591,15 @@ const walked = (mods: Partial<Record<SlotId, ModId>>, prep?: (w: Bag) => void, s
   ok(kills === 2 && given === 0 && mod === 0 && t.sim.xp === afterParent.xp && t.sim.dna === afterParent.dna && t.sim.kills === afterParent.kills && t.sim.level === afterParent.level && !t.sim.enemies.some((q) => q.alive && q.mini), 'Teilen: Mini-Käfer sterben normal, geben keine Erfahrung / DNA, zählen nicht und teilen sich nicht weiter');
   // and the level can be won with them around
   quiet(); setSlot('zwick', 'spezial', 'teilen'); setSlot('falter', 'spezial', 'teilen'); setSlot('spucker', 'spezial', 'ruft');
-  const sim = new Sim(21, ALL); let minis = 0, t2 = 0;
+  // Lauf „mit Hilfe“ (Gespräch 10): helpBlob, Heilen unter halbem Leben, Teilen ab drei wachen Gegnern, Spezial sobald bereit
+  const sim = new Sim(21, HELP()); let minis = 0, t2 = 0;
   while (!sim.over && t2 < 600) {
     sim.step(1 / 60); t2 += 1 / 60;
     for (const q of sim.events.splice(0)) if (q.e === 'spawn' && sim.enemies.find((m) => m.id === q.id)?.mini) minis++;
     if (sim.pending > 0 && !sim.encore) { const o = sim.offers()[0]; sim.choose(o); sim.startEncore(o.kind === 'wert' ? 'tackle' : o.part); }
     if (sim.main.hp / sim.main.max < 0.5) sim.heal();
+    if (sim.enemies.filter((e) => e.alive && e.aggro).length >= 3) sim.split();
+    if (sim.specialReady) sim.useSpecial();
   }
   ok(minis >= 4 && sim.over === 'win' && sim.remaining === 0, `Teilen / Ruft Hilfe im ganzen Level: ${minis} Helfer tauchen auf, Level wird trotzdem gewonnen (${sim.over ?? 'HÄNGT'} nach ${sim.time.toFixed(0)} s)`);
 
@@ -672,7 +689,8 @@ const walked = (mods: Partial<Record<SlotId, ModId>>, prep?: (w: Bag) => void, s
   ok(dz && !dn, `Zwicker-Hand: präzise – wer im Ausholen zurückweicht, wird trotzdem gezwickt (${dz}), ohne sie geht der Schlag ins Leere (${dn})`);
   // minifuesse: much slower
   const slowWalk = walked({ fuesse: 'minifuesse' }).d, normal = walked({}).d;
-  ok(Math.abs(slowWalk - BASE_SPECIES.zwick.speed * 0.62) < 0.05 && slowWalk < normal * 0.7, `Mini-Füße: 38 % langsamer (${slowWalk.toFixed(2)} statt ${normal.toFixed(2)} in 1 s, Tempo ${BASE_SPECIES.zwick.speed} × 0,62)`);
+  // Runde 3, Schritt 3: Gegner laufen weich an (gedämpftes Lenken) – darum das Verhältnis zum normalen Gang statt Tempo × 1 s
+  ok(Math.abs(slowWalk / normal - 0.62) < 0.03 && slowWalk < normal * 0.7, `Mini-Füße: 38 % langsamer (${slowWalk.toFixed(2)} statt ${normal.toFixed(2)} in 1 s, × ${(slowWalk / normal).toFixed(2)}, Soll × 0,62)`);
   quiet();
 }
 
@@ -896,9 +914,115 @@ for (const v of ['hypnose', 'blutung', 'elite', 'gemischt'] as const) extreme(`N
 extreme('nur Blutzwicker bei allen Arten, Nippelzwicker Elite', (sp) => { setSlot(sp, 'hand', 'blutzwicker'); setVariant(sp, 'elite'); });
 quiet();
 
+// ---- Gespräch 5: the changes named after Lowkey's list (Kreesh, Gwobbler, Zwuuk, Mnum, Gweup, Tzrak, Ghade, Dromp, Wizik, Eep, Brutluk)
+{
+  const hitAmount = (w: Bag, d: number) => { let a = -1; hurtE(w.sim, w.e, d, 'tackle', w.e.x - 1, w.e.z, 0); for (const ev of w.sim.events.splice(0)) if (ev.e === 'hit') a = ev.amount; return a; };
+  const count = (w: Bag, secs: number, mod: ModId) => { let n = 0; steps(w, secs, (ev) => { if (ev.e === 'mod' && ev.mod === mod) n++; }); return n; };
+  // Kreischmaul: close by it shrieks (after 1,5 s awake), you are slow; only every 7 s; far away nothing
+  {
+    const w = bag('zwick', 1.5, { kopf: 'kreisch' }, { speed: 0.3 }); w.e.cd = 1e9; let slow = 0, n = 0;
+    steps(w, 6, (ev) => { if (ev.e === 'mod' && ev.mod === 'kreisch') { n++; slow = w.b.slow; } });
+    const far = bag('zwick', 9, { kopf: 'kreisch' }, { speed: 0.3 }); const nf = count(far, 4, 'kreisch');
+    ok(n === 1 && slow > 1.4 && nf === 0, `Kreischmaul: kreischt in 6 s einmal (${n}×), du bist ${slow.toFixed(1)} s langsam; aus der Ferne nichts (${nf}×)`);
+  }
+  // Schwabbelleib: three cushions halve a blow, then full; a cushion grows back after 4 s; pushes sink in
+  {
+    const w = bag('zwick', 12, { koerper: 'schwabbel' });
+    const a = [hitAmount(w, 40), hitAmount(w, 40), hitAmount(w, 40), hitAmount(w, 40)];
+    steps(w, 4.1); const back = hitAmount(w, 40);
+    const knock = (mods: Partial<Record<SlotId, ModId>>) => { const q = bag('zwick', 12, mods); hurtE(q.sim, q.e, 5, 'tackle', q.e.x - 1, q.e.z, 6); return Math.hypot(q.e.kx, q.e.kz); };
+    const k0 = knock({}), k1 = knock({ koerper: 'schwabbel' });
+    ok(a.join() === '20,20,20,40' && back === 20 && k1 < k0 * 0.35 && k1 > 0, `Schwabbelleib: Treffer von 40 → ${a.join(', ')}, nach 4 s wieder ${back}; Rückstoß ${k0.toFixed(1)} → ${k1.toFixed(1)}`);
+  }
+  // Elektrohaut: a close blow shocks the blob (and slows it), not again right away, not from afar, not for a shot
+  {
+    const zap = (dist: number, src: string, twice = false) => {
+      const w = bag('zwick', dist, { koerper: 'elektro' }); w.b.hp = 500; w.b.slow = 0;
+      hurtE(w.sim, w.e, 40, src, w.b.x, w.b.z, 1); const first = 500 - w.b.hp, slow = w.b.slow;
+      if (twice) hurtE(w.sim, w.e, 40, src, w.b.x, w.b.z, 1);
+      return { first, all: 500 - w.b.hp, slow };
+    };
+    const z1 = zap(1.2, 'tackle', true), z0 = (() => { const w = bag('zwick', 1.2); w.b.hp = 500; hurtE(w.sim, w.e, 40, 'tackle', w.b.x, w.b.z, 1); return 500 - w.b.hp; })();
+    ok(z1.first >= 2 && z1.slow >= 0.7 && z1.all === z1.first && z0 === 0, `Elektrohaut: Nahkampf-Treffer gibt ${z1.first} Schlag zurück und macht ${z1.slow.toFixed(1)} s langsam, der zweite gleich danach nicht (ohne: ${z0})`);
+    ok(zap(7, 'tackle').first === 0 && zap(1.2, 'sporen').first === 0, 'Elektrohaut: aus der Ferne und mit Sporen kein Schlag');
+  }
+  // Fressmaul: it gets back half of what it takes from you
+  {
+    const f = firstBlow('zwick', 1.1, { hand: 'fress' }, { dmg: 40 }, (w) => { w.e.hp = w.e.max / 2; }), c = firstBlow('zwick', 1.1, {}, { dmg: 40 }, (w) => { w.e.hp = w.e.max / 2; });
+    const got = f.w.e.hp - f.w.e.max / 2;
+    ok(f.amount > 0 && got === Math.max(1, Math.round(f.amount * 0.5)) && c.w.e.hp === c.w.e.max / 2, `Fressmaul: Biss ${f.amount} → er heilt sich um ${got} (ohne: ${c.w.e.hp - c.w.e.max / 2})`);
+  }
+  // Würgeschleim: from a distance a sticky glob (half its blow), you are slow; close by none
+  {
+    const w = bag('zwick', 5, { hand: 'wuerg' }, { speed: 0.3 }); w.e.cd = 1e9; let globs = 0, hurt = 0, slow = 0;
+    steps(w, 4, (ev) => { if (ev.e === 'shot' && w.sim.shots.find((q) => q.id === ev.shot)?.via === 'wuerg') globs++; if (ev.e === 'hurt' && ev.by === w.e.id) { hurt = ev.amount; slow = w.b.slow; } });
+    const near = bag('zwick', 1.0, { hand: 'wuerg' }, { speed: 0.3 }); near.e.cd = 1e9; let ng = 0;
+    steps(near, 4, (ev) => { if (ev.e === 'shot') ng++; });
+    ok(globs === 1 && hurt > 0 && slow > 2 && ng === 0, `Würgeschleim: ein Schleimklumpen in 4 s (${globs}), trifft mit ${hurt} und klebt (${slow.toFixed(1)} s langsam); aus der Nähe keiner (${ng})`);
+  }
+  // Stachelkamm: three spikes in a fan, every 5 s
+  {
+    const w = bag('zwick', 5, { ruecken: 'kamm' }, { speed: 0.3 }); w.e.cd = 1e9; let spikes = 0, hits = 0;
+    steps(w, 6, (ev) => { if (ev.e === 'shot' && w.sim.shots.find((q) => q.id === ev.shot)?.via === 'kamm') spikes++; if (ev.e === 'hurt' && ev.by === w.e.id) hits++; });
+    ok(spikes === 3 && hits >= 2, `Stachelkamm: ${spikes} Stacheln im Fächer in 6 s, ${hits} treffen`);
+  }
+  // Schattenschleier: veiled for a while, then about every second blow misses; afterwards none
+  {
+    const w = bag('zwick', 12, { ruecken: 'schleier' }); steps(w, 1.6);
+    const veiled = (w.e.veil ?? 0) > 0; let miss = 0, hit = 0;
+    for (let i = 0; i < 400; i++) hurtE(w.sim, w.e, 1, 'tackle', w.e.x - 1, w.e.z, 0);
+    for (const ev of w.sim.events.splice(0)) { if (ev.e === 'miss') miss++; if (ev.e === 'hit') hit++; }
+    steps(w, 2.4); let after = 0;
+    for (let i = 0; i < 100; i++) hurtE(w.sim, w.e, 1, 'tackle', w.e.x - 1, w.e.z, 0);
+    for (const ev of w.sim.events.splice(0)) if (ev.e === 'miss') after++;
+    ok(veiled && miss > 160 && miss < 240 && miss + hit === 400 && after === 0, `Schattenschleier: im Schatten gehen ${miss} von 400 Treffern daneben, danach ${after}`);
+    // the picture: see-through and dark while veiled, whole again afterwards
+    const q = bag('zwick', 12, { ruecken: 'schleier' }), bt = new Beetle(q.e); q.e.veil = 2;
+    for (let i = 0; i < 30; i++) bt.update(1 / 60, q.e, i / 60);
+    const dim = bt.mat.transparent && (bt.mat.uniforms.uAlpha.value as number) < 0.6;
+    q.e.veil = 0; for (let i = 30; i < 90; i++) bt.update(1 / 60, q.e, i / 60);
+    ok(dim && !bt.mat.transparent && bt.mat.uniforms.uAlpha.value === 1, 'Schattenschleier: im Bild halb durchsichtig und dunkel, danach wieder fest');
+  }
+  // Trampelfüße: close by a stomp hurts and pushes the blob, every 4,5 s; from afar none
+  {
+    const w = bag('zwick', 1.0, { fuesse: 'trampel' }, { speed: 0.3 }); w.e.cd = 1e9; let n = 0, lost = 0, push = 0, last = '';
+    steps(w, 5, (ev) => { if (ev.e === 'mod' && ev.mod === 'trampel') { n++; last = 'trampel'; } else if (ev.e === 'hurt' && last === 'trampel') { lost = ev.amount; push = Math.hypot(w.b.kx, w.b.kz); last = ''; } });
+    const far = bag('zwick', 6, { fuesse: 'trampel' }, { speed: 0.3 });
+    ok(n === 1 && lost > 0 && push > 3 && count(far, 4, 'trampel') === 0, `Trampelfüße: ein Stampfer in 5 s, ${lost} Schaden, Schub ${push.toFixed(1)}; aus der Ferne keiner`);
+  }
+  // Zickzack-Beine: 10 % faster, one blow every 3,5 s goes into thin air (a hop to the side)
+  {
+    const a = walked({}).d, z = walked({ fuesse: 'zickzack' }).d;
+    const w = bag('zwick', 12, { fuesse: 'zickzack' });
+    const r1 = hitAmount(w, 10); steps(w, 1.6); const r2 = hitAmount(w, 10), side = Math.hypot(w.e.kx, w.e.kz), r3 = hitAmount(w, 10);
+    steps(w, 3.6); const r4 = hitAmount(w, 10);
+    ok(z > a * 1.05 && z < a * 1.15, `Zickzack-Beine: 10 % schneller (${z.toFixed(2)} gegen ${a.toFixed(2)} in 1 s)`);
+    ok(r1 === 10 && r2 === -1 && side > 4 && r3 === 10 && r4 === -1, `Zickzack-Beine: weicht aus (Treffer ${[r1, r2, r3, r4].map((x) => (x < 0 ? 'daneben' : x)).join(', ')}), hüpft dabei zur Seite (${side.toFixed(1)})`);
+  }
+  // Schreckhaft: once low it runs away, heals on the way, does not strike meanwhile, only once
+  {
+    const w = bag('zwick', 1.5, { spezial: 'schreck' }); w.e.hp = w.e.max * 0.3;
+    const d0 = Math.hypot(w.e.x - w.b.x, w.e.z - w.b.z); let signs = 0, strikes = 0;
+    steps(w, 2.5, (ev) => { if (ev.e === 'mod' && ev.mod === 'schreck') signs++; if (ev.e === 'strike') strikes++; });
+    const d1 = Math.hypot(w.e.x - w.b.x, w.e.z - w.b.z), share = w.e.hp / w.e.max;
+    w.e.hp = w.e.max * 0.2; steps(w, 1, (ev) => { if (ev.e === 'mod' && ev.mod === 'schreck') signs++; });
+    const plain = bag('zwick', 1.5); plain.e.hp = plain.e.max * 0.3; let ps = 0; steps(plain, 2.5, (ev) => { if (ev.e === 'strike') ps++; });
+    ok(signs === 1 && d1 > d0 + 2 && strikes === 0 && share > 0.55 && share < 0.65 && ps > 0, `Schreckhaft: rennt weg (${d0.toFixed(1)} → ${d1.toFixed(1)} Abstand), heilt auf ${(share * 100).toFixed(0)} %, schlägt dabei nicht, nur einmal`);
+  }
+  // Unbeugsam: the deadly blow leaves 1 life, a moment untouchable, then it can fall
+  {
+    const w = bag('zwick', 12, { spezial: 'unbeugsam' }); w.e.hp = w.e.max = 40;
+    hurtE(w.sim, w.e, 99); const stood = w.e.alive && w.e.hp === 1; hurtE(w.sim, w.e, 99); const guarded = w.e.alive;
+    steps(w, 0.6); hurtE(w.sim, w.e, 99);
+    const c = bag('zwick', 12); c.e.hp = c.e.max = 40; hurtE(c.sim, c.e, 99);
+    ok(stood && guarded && !w.e.alive && !c.e.alive, 'Unbeugsam: überlebt den tödlichen Treffer mit 1 Leben, ist kurz unverwundbar, fällt beim nächsten (ohne: sofort)');
+  }
+  quiet();
+}
+
 // every change is probed above: nothing left out
 {
-  const probed = 'hoerner augen helm leucht dickhaut glas riese scheren gift saugnapf platten stacheln fluegelchen sprung saugfuesse flink wut teilen explosion ruft hypnoaugen nippelbauch zwickhand minifuesse hypnoblick blutzwicker'.split(' ');
+  const probed = 'hoerner augen helm leucht dickhaut glas riese scheren gift saugnapf platten stacheln fluegelchen sprung saugfuesse flink wut teilen explosion ruft hypnoaugen nippelbauch zwickhand minifuesse hypnoblick blutzwicker kreisch schwabbel elektro fress wuerg kamm schleier trampel zickzack schreck unbeugsam'.split(' ');
   ok(probed.length === MODS.length && MODS.every((m) => probed.includes(m.id)), `alle ${MODS.length} Veränderungen haben eine Sim-Probe`);
   quiet();
 }
@@ -921,7 +1045,7 @@ quiet();
 // ---- extremes with slots: the whole level, every change on every species, and every slot filled
 for (const m of MODS) extreme(`nur ${m.name} bei allen Arten`, (sp) => { setSlot(sp, m.slot, m.id); }, 11);
 for (const [i, seed] of [[0, 11], [1, 7], [2, 3], [3, 42]] as const) {
-  extreme(`alle sechs Plätze voll, Reihe ${i + 1}`, (sp) => { SLOT_IDS.forEach((slot, k) => { const list = MODS_BY_SLOT[slot]; setSlot(sp, slot, list[(i + k + SPECIES_ALL.indexOf(sp)) % list.length].id); }); }, seed);
+  extreme(`alle sechs Plätze voll, Reihe ${i + 1}`, (sp) => { const ix = SPECIES_ALL.indexOf(sp); SLOT_IDS.forEach((slot, k) => { const list = MODS_BY_SLOT[slot]; setSlot(sp, slot, list[(i + k + (ix < 0 ? 0 : ix)) % list.length].id); }); }, seed);
 }
 extreme('alle Plätze voll, lauter Riesen mit Wut und Gift', (sp) => { setSlot(sp, 'kopf', 'hoerner'); setSlot(sp, 'koerper', 'riese'); setSlot(sp, 'hand', 'gift'); setSlot(sp, 'ruecken', 'platten'); setSlot(sp, 'fuesse', 'sprung'); setSlot(sp, 'spezial', 'wut'); setField(sp, 'r', 1.2); setField(sp, 'dmg', 99); setField(sp, 'hp', 999); });
 extreme('alle Plätze voll, winzig und flink', (sp) => { setSlot(sp, 'kopf', 'augen'); setSlot(sp, 'koerper', 'leucht'); setSlot(sp, 'hand', 'saugnapf'); setSlot(sp, 'ruecken', 'fluegelchen'); setSlot(sp, 'fuesse', 'flink'); setSlot(sp, 'spezial', 'teilen'); setField(sp, 'r', 0.3); setField(sp, 'hp', 1); setField(sp, 'speed', 6); setField(sp, 'cd', 0.3); });
@@ -956,14 +1080,15 @@ quiet();
   const FRAMES = 40;
   const walk = (b: Beetle, e: Enemy, from: number, to: number) => { for (let i = from; i < to; i++) b.update(1 / 30, e, i / 30); };
   /** the first enemy of a kind, a beetle for it, moved for a while */
-  const wear = (sp: Species, frames = FRAMES) => { const e = alive(new Sim(7, ALL), sp)[0]; const b = new Beetle(e); walk(b, e, 0, frames); return { e, b }; };
+  const wear = (sp: Species, frames = FRAMES) => { const e = firstOf(sp); const b = new Beetle(e); walk(b, e, 0, frames); return { e, b }; };
   const finite = (root: THREE.Object3D) => { root.updateMatrixWorld(true); let good = true; root.traverse((o) => { if (o.matrixWorld.elements.some((x) => !Number.isFinite(x))) good = false; }); return good; };
   const box = (root: THREE.Object3D) => new THREE.Box3().setFromObject(root);
 
   // the factory look: what every beetle without a change looked like before step 4 (made with the code of that time)
   // (the Nippelzwicker came later: its print is the look of its own body with its factory slots, nippel.ts – since step 2 of
   // gespraech-4 with the bigger almond eyes; the five beetles keep theirs)
-  const FACTORY: Record<Species, string> = { zwick: 'a62f8e8fad7e', falter: '43ebf531d03e', panzer: '37613eee8f07', spucker: '33b2df378d86', heiler: '2e299613d8f6', nippel: 'fca8b4bf2b73' };
+  // Gespräch 11, Schritt 8: alle Arten bewusst im gemalten Look neu gezeichnet (src/creatures/gemalt.ts) – das ist der neue Werks-Fingerabdruck
+  const FACTORY: Record<Species, string> = { zwick: '34e0bb0c59f1', falter: '2470e6b07627', panzer: '5ed6211ba197', spucker: 'a2532acd72fa', heiler: 'd9fcb8689a8d', nippel: 'a48d85c5d5f2' };
   const CALLS: Record<Species, number> = { zwick: 22, falter: 6, panzer: 6, spucker: 6, heiler: 2, nippel: 18 };
   /** the Nippelzwicker's own traits are its factory look: wearing one of them in its own place changes nothing */
   const OWN = BASE_SPECIES.nippel.mods ?? [];
@@ -997,7 +1122,7 @@ quiet();
   const worst = {} as Record<Species, { calls: number; tris: number }>;
   for (const sp of SPECIES_ALL) for (const m of MODS) {
     quiet(); setSlot(sp, m.slot, m.id);
-    const e = alive(new Sim(7, ALL), sp)[0], b = seeded(() => new Beetle(e));
+    const e = firstOf(sp), b = seeded(() => new Beetle(e));
     walk(b, e, 0, FRAMES);
     const mine = `${sp}/${m.id}`;
     if (!finite(b.group)) broken.push(mine);
@@ -1014,7 +1139,7 @@ quiet();
     // the smallest size: the part shrinks with the body and stays on it
     {
       quiet(); setSlot(sp, m.slot, m.id); setField(sp, 'r', FIELDS.r.min);
-      const es = alive(new Sim(7, ALL), sp)[0], bs = seeded(() => new Beetle(es));
+      const es = firstOf(sp), bs = seeded(() => new Beetle(es));
       walk(bs, es, 0, FRAMES);
       const fine = fits(outBy(box(bs.group), grown(small[sp], bs.group.position, grow), bs.group.position));
       es.state = 'recover'; es.t = 0.05; walk(bs, es, FRAMES, FRAMES + 6);
@@ -1060,6 +1185,9 @@ quiet();
         hoerner: 'Kopf', augen: 'Kopf', helm: 'Kopf', wut: 'Kopf', ruft: 'Kopf',
         leucht: 'Rumpf', dickhaut: 'Rumpf', glas: 'Rumpf', riese: 'Rumpf', platten: 'Rumpf', stacheln: 'Rumpf', fluegelchen: 'Rumpf', teilen: 'Rumpf', explosion: 'Rumpf',
         scheren: 'Arme', gift: 'Arme', saugnapf: 'Arme', sprung: 'Füße', saugfuesse: 'Füße', flink: 'Füße',
+        // Gespräch 5
+        kreisch: 'Kopf', schreck: 'Kopf', unbeugsam: 'Kopf', schwabbel: 'Rumpf', elektro: 'Rumpf', kamm: 'Rumpf', schleier: 'Rumpf',
+        fress: 'Arme', wuerg: 'Arme', trampel: 'Füße', zickzack: 'Füße',
       };
       /** a print of the shapes and places only (the glass body changes every material, that is not where it sits) */
       const shape = (root: THREE.Object3D) => {
@@ -1140,7 +1268,7 @@ quiet();
     const glassOn = b.mat.transparent && finite(b.group) && print(b.group) !== plain[sp].print;
     quiet();
     walk(b, e, 50, FRAMES * 2);
-    const ref = seeded(() => { const e2 = alive(new Sim(7, ALL), sp)[0]; const b2 = new Beetle(e2); walk(b2, e2, 0, FRAMES * 2); return b2; });
+    const ref = seeded(() => { const e2 = firstOf(sp); const b2 = new Beetle(e2); walk(b2, e2, 0, FRAMES * 2); return b2; });
     if (!glassOn || b.mat.transparent || print(b.group) !== print(ref.group) || draw(b.group).calls !== plain[sp].calls) mid.push(sp);
   }
   ok(!mid.length, `Veränderungen mitten im Leben setzen und wieder wegnehmen: Käfer wird wieder zum Werksbild, das Glas wieder fest${mid.length ? ' – nicht bei ' + mid.join(', ') : ''}`);
@@ -1155,7 +1283,7 @@ quiet();
   const uma = {} as Record<Species, { calls: number; tris: number }>;
   for (const [name, set] of rows) for (const sp of SPECIES_ALL) {
     quiet(); set(sp);
-    const e = alive(new Sim(7, ALL), sp)[0], b = new Beetle(e);
+    const e = firstOf(sp), b = new Beetle(e);
     let d = { calls: 0, tris: 0 };
     for (const flies of [false, true]) {
       e.def = { ...e.def, flies } as typeof e.def;
@@ -1246,7 +1374,7 @@ quiet();
     const at = new THREE.Vector3();
     for (const sp of SPECIES_ALL) {
       quiet(); setSlot(sp, 'hand', 'blutzwicker');
-      const e = alive(new Sim(7, ALL), sp)[0], b = seeded(() => new Beetle(e)); walk(b, e, 0, FRAMES);
+      const e = firstOf(sp), b = seeded(() => new Beetle(e)); walk(b, e, 0, FRAMES);
       const o = outBy(box(b.group), plain[sp].box, b.group.position), d = draw(b.group);
       if (!finite(b.group) || !fits(o) || print(b.group) === plain[sp].print || d.calls > plain[sp].calls || !b.blood(at) || !Number.isFinite(at.x + at.y + at.z)) bz.push(`${sp} (Seite ${(o.side * 100).toFixed(0)} %, oben ${(o.up * 100).toFixed(0)} %, ${d.calls} Aufrufe)`);
     }
@@ -1290,13 +1418,13 @@ quiet();
   });
   const known = new Set<string>(), used = new Set<string>();
   quiet();
-  for (const sp of SPECIES_ALL) { const q = alive(new Sim(7, ALL), sp)[0]; progs(new Beetle(q).group, known); }
+  for (const sp of SPECIES_ALL) { const q = firstOf(sp); progs(new Beetle(q).group, known); }
   const fl = alive(new Sim(7, ALL), 'zwick')[0]; fl.def = { ...fl.def, flies: true } as typeof fl.def; const flyer = new Beetle(fl); flyer.update(1 / 30, fl, 0); progs(flyer.group, known);
   progs(warmUp(), known);
   for (const sp of SPECIES_ALL) {
     quiet(); SLOT_IDS.forEach((slot) => setSlot(sp, slot, MODS_BY_SLOT[slot][0].id)); setSlot(sp, 'ruecken', 'fluegelchen'); setSlot(sp, 'koerper', 'glas');
-    const q = alive(new Sim(7, ALL), sp)[0], b = new Beetle(q); walk(b, q, 0, 5); progs(b.group, used);
-    for (const m of MODS) { quiet(); setSlot(sp, m.slot, m.id); const q2 = alive(new Sim(7, ALL), sp)[0], b2 = new Beetle(q2); walk(b2, q2, 0, 3); progs(b2.group, used); }
+    const q = firstOf(sp), b = new Beetle(q); walk(b, q, 0, 5); progs(b.group, used);
+    for (const m of MODS) { quiet(); setSlot(sp, m.slot, m.id); const q2 = firstOf(sp), b2 = new Beetle(q2); walk(b2, q2, 0, 3); progs(b2.group, used); }
   }
   quiet();
   const unseen = [...used].filter((k) => !known.has(k));

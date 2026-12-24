@@ -49,6 +49,14 @@ void main() {
   vec3 albedo = vColor * uTint;
   vec3 c = shade(albedo, N, V, vProp.x, ao);
   float pulse = 0.82 + 0.18 * sin(uTime * 2.4 + vW.x * 1.7 + vW.z * 1.3);
+  // Fassung 63: klar gezeichnete Kreaturen – etwas mehr Farbe/Kontrast und eine feine warme Tintenkante innen am Umriss
+  float lum = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(lum), c, 1.12);
+  c = clamp((c - 0.5) * 1.08 + 0.5, 0.0, 4.0);
+  float nv = clamp(dot(N, V), 0.0, 1.0);
+  float rim = pow(1.0 - nv, 2.6);
+  float inkK = smoothstep(0.35, 2.4, rim) * 0.62 * (1.0 - 0.75 * clamp(vProp.y, 0.0, 1.0)) * ao;
+  c = mix(c, c * vec3(0.34, 0.22, 0.16) + vec3(0.012, 0.006, 0.003), inkK);
   c = mix(c, albedo * (0.92 + 0.4 * pulse * uGlow) + pow(max(dot(N, V), 0.0), 4.0) * 0.1, clamp(vProp.y, 0.0, 1.0));
   c = mix(c, uFlash.rgb, uFlash.a);
   gl_FragColor = vec4(c, uAlpha);
@@ -70,9 +78,21 @@ export function litMaterial(opts: { double?: boolean; transparent?: boolean } = 
 
 export type Lit = ReturnType<typeof litMaterial>;
 
-export function outlineMaterial(width: number, colour = '#2b0f35') {
+/** Gespräch 11, the painted look: a dark line is drawn in warm brown ink (it keeps a quarter of its own hue and its darkness);
+ * light lines (ghost, glass) stay as they are */
+export function inkColour(colour: THREE.ColorRepresentation) {
+  const c = new THREE.Color(colour);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  if (hsl.l > 0.3) return c;
+  // Fassung 63: tiefere, klarere Zeichenlinie statt heller Brauntöne
+  const brown = new THREE.Color().setHSL(0.06, 0.55, Math.max(0.045, Math.min(0.13, hsl.l * 0.85)));
+  return brown.lerp(c, 0.3);
+}
+
+export function outlineMaterial(width: number, colour: THREE.ColorRepresentation = '#3a2214') {
   return new THREE.ShaderMaterial({
-    uniforms: { uW: { value: width }, uC: { value: new THREE.Color(colour) }, uAlpha: { value: 1 } },
+    uniforms: { uW: { value: width }, uC: { value: inkColour(colour) }, uAlpha: { value: 1 } },
     side: THREE.BackSide,
     vertexShader: /* glsl */ `
       uniform float uW;

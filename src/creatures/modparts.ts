@@ -19,6 +19,7 @@ import { litMaterial, type Lit } from '../gfx/materials.ts';
 import { MODS, modDef, SLOT_IDS, type ModId } from '../game/aliens.ts';
 import { BASE_SPECIES, type Species } from '../game/data.ts';
 import { makeWing, outlined, type Wing } from './parts.ts';
+import { TINTE } from './gemalt.ts';
 
 type V3 = THREE.Vector3;
 /** The parts are small on the screen and every triangle is drawn twice (the outline), so their primitives are coarser than the bodies':
@@ -47,7 +48,8 @@ const seedOf = (s: string) => { let h = 7; for (const ch of s) h = (h * 31 + ch.
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 /** gradient on a unit ball (local y −1…1), bottom to top */
 const grad = (a: string, b: string) => (p: V3) => mixCol(a, b, p.y * 0.5 + 0.5);
-const INK = '#2a0c38';
+/** Gespräch 11: dunkle Akzente in der warmbraunen Tinte des gemalten Looks (gemalt.ts) */
+const INK = TINTE;
 
 // ---------------------------------------------------------------- where things sit
 interface Ell { c: V3; r: V3; tilt: number }
@@ -104,7 +106,7 @@ interface Rig {
   brow?: V3;
 }
 
-const RIGS: Record<Species, Rig> = {
+const RIGS = {
   zwick: {
     top: [ell(0, 0.46, -0.1, 0.6, 0.42, 0.54, -0.12)],
     head: ell(0, 0.36, 0.38, 0.32, 0.24, 0.24), crown: v(0, 0.72, 0.3), helm: ell(0, 0.6, 0.2, 0.4, 0.3, 0.38, -0.12),
@@ -112,7 +114,7 @@ const RIGS: Record<Species, Rig> = {
     shoulder: v(0.36, 0.4, 0.24), hand: v(0.64, 0.36, 0.54), hip: v(0.3, 0.42, -0.3),
     hs: 1, bs: 1, rows: [0.2, -0.56], legW: 0.46, ground: 0, stub: { x: 0.3, z: [0.2, -0.3] },
     wing: { walk: v(0.12, 0.84, -0.12), fly: v(0.1, 0.8, -0.34) },
-    eye: { x: 0.18, y: 0.76, z: 0.52, r: 0.115 }, brow: v(0, 0.74, 0.34),
+    eye: { x: 0.17, y: 0.6, z: 0.47, r: 0.14 }, brow: v(0, 0.74, 0.34),
   },
   falter: {
     top: [ell(0, 0.42, 0.1, 0.3, 0.3, 0.34), ell(0, 0.38, -0.2, 0.26, 0.234, 0.208), ell(0, 0.34, -0.39, 0.215, 0.1935, 0.172), ell(0, 0.3, -0.58, 0.17, 0.153, 0.136), ell(0, 0.26, -0.77, 0.125, 0.1125, 0.1)],
@@ -121,7 +123,7 @@ const RIGS: Record<Species, Rig> = {
     shoulder: v(0.26, 0.34, 0.18), hand: v(0.5, 0.28, 0.46), hip: v(0.14, 0.34, -0.3),
     hs: 1.1, bs: 1.0, rows: [0.1, -0.76], legW: null, ground: -0.2, stub: { x: 0.16, z: [0.1, -0.3] },
     wing: { walk: v(0.1, 0.66, -0.2), fly: v(0.08, 0.5, -0.62) },
-    eye: { x: 0.15, y: 0.55, z: 0.36, r: 0.11 },
+    eye: { x: 0.14, y: 0.56, z: 0.37, r: 0.115 },
   },
   panzer: {
     top: [ell(0, 0.38, -0.06, 0.8, 0.66, 0.82, -0.08)],
@@ -130,7 +132,7 @@ const RIGS: Record<Species, Rig> = {
     shoulder: v(0.56, 0.38, 0.5), hand: v(0.8, 0.34, 0.86), hip: v(0.5, 0.42, -0.42),
     hs: 1, bs: 1.35, rows: [0.5, -0.72], legW: 0.62, ground: 0, stub: { x: 0.4, z: [0.3, -0.4] },
     wing: { walk: v(0.16, 1.02, -0.14), fly: v(0.14, 0.98, -0.5) },
-    eye: { x: 0.13, y: 0.48, z: 0.94, r: 0.095 }, brow: v(0, 0.58, 0.9),
+    eye: { x: 0.13, y: 0.48, z: 0.94, r: 0.1 }, brow: v(0, 0.58, 0.9),
   },
   spucker: {
     top: [ell(0, 0.36, 0.08, 0.4, 0.28, 0.46), ell(0, 0.66, -0.28, 0.44, 0.42, 0.46, -0.3)],
@@ -139,7 +141,7 @@ const RIGS: Record<Species, Rig> = {
     shoulder: v(0.3, 0.36, 0.3), hand: v(0.52, 0.3, 0.62), hip: v(0.32, 0.4, -0.32),
     hs: 1, bs: 1, rows: [0.16, -0.62], legW: 0.38, ground: 0, stub: { x: 0.26, z: [0.2, -0.3] },
     wing: { walk: v(0.12, 1.02, -0.14), fly: v(0.1, 0.96, -0.4) },
-    eye: { x: 0.17, y: 0.66, z: 0.52, r: 0.1 },
+    eye: { x: 0.15, y: 0.66, z: 0.5, r: 0.13 },
   },
   heiler: {
     top: [ell(0, 0.52, 0.36, 0.3, 0.3, 0.3), ell(0, 0.34, 0.14, 0.34, 0.323, 0.292), ell(0, 0.305, -0.15, 0.285, 0.27, 0.245), ell(0, 0.27, -0.44, 0.23, 0.2185, 0.198), ell(0, 0.235, -0.73, 0.175, 0.166, 0.15)],
@@ -148,7 +150,7 @@ const RIGS: Record<Species, Rig> = {
     shoulder: v(0.26, 0.4, 0.36), hand: v(0.5, 0.34, 0.62), hip: v(0.2, 0.3, -0.2),
     hs: 1.15, bs: 1, rows: [0.04, -0.8], legW: null, ground: -0.12, stub: { x: 0.2, z: [0.1, -0.3] },
     wing: { walk: v(0.1, 0.66, -0.12), fly: v(0.1, 0.5, -0.5) },
-    eye: { x: 0.13, y: 0.57, z: 0.62, r: 0.095 },
+    eye: { x: 0.13, y: 0.57, z: 0.62, r: 0.1 },
   },
   // the Nippelzwicker (its own body in nippel.ts): pear belly, big head on a thin neck, standing upright. Its own traits are drawn there;
   // this rig gives the places on its head (horns, helmet, anger, stalk eyes, horn, third eye) and for the small wings. Back and body
@@ -162,7 +164,12 @@ const RIGS: Record<Species, Rig> = {
     wing: { walk: v(0.12, 0.8, -0.22), fly: v(0.12, 0.8, -0.3) },
     eye: { x: 0.22, y: 1.42, z: 0.36, r: 0.2 }, brow: v(0, 1.72, 0.25),
   },
-};
+} as Record<Species, Rig>;
+Object.assign(RIGS, { schimmerfalter: RIGS.falter, schimmerlaeufer: RIGS.zwick, schimmerkriecher: RIGS.spucker });
+// Gespräch 2: die neuen UMA-Arten leihen sich die Grundform ihres Körpers (Rig) – ihre Farbe kommt über den Tint im Material
+import { NEUE_ARTEN as NEUE_ARTEN_RIG } from '../game/erweiterungDaten.ts';
+for (const [id, a] of Object.entries(NEUE_ARTEN_RIG)) (RIGS as unknown as Record<string, Rig>)[id] = RIGS[a.rig];
+
 
 /** surface of the back at ground position (x, z): the highest ellipsoid there */
 function topAt(r: Rig, x: number, z: number): { p: V3; n: V3 } | null {
@@ -206,7 +213,7 @@ export function tone(sp: Species, id: ModId): Tone {
 }
 
 // ---------------------------------------------------------------- what a beetle wears
-export type FootStyle = 'plain' | 'pads' | 'slim' | 'mini';
+export type FootStyle = 'plain' | 'pads' | 'slim' | 'mini' | 'stomp' | 'zick';
 export interface Dress {
   /** '' for nothing; one key per distinct look */
   key: string;
@@ -222,8 +229,8 @@ export interface Dress {
   ownEyes: boolean;
   foot: FootStyle;
 }
-const MOVERS: readonly ModId[] = ['sprung', 'ruft', 'fluegelchen', 'zwickhand'];
-const FEET: readonly ModId[] = ['saugfuesse', 'flink', 'minifuesse'];
+const MOVERS: readonly ModId[] = ['sprung', 'ruft', 'fluegelchen', 'zwickhand', 'kreisch', 'schwabbel', 'kamm', 'schreck'];
+const FEET: readonly ModId[] = ['saugfuesse', 'flink', 'minifuesse', 'trampel', 'zickzack'];
 
 export function dressOf(list: readonly string[] | undefined, mini = false): Dress {
   const want = new Set(list ?? []);
@@ -231,9 +238,9 @@ export function dressOf(list: readonly string[] | undefined, mini = false): Dres
   const has = (id: ModId) => ids.includes(id);
   return {
     key: ids.join(',') + (mini ? '~' : ''), ids, has, mini,
-    hands: has('scheren') || has('gift') || has('saugnapf') || has('blutzwicker') || has('zwickhand'), glass: has('glas'), stalkEyes: has('augen'),
+    hands: has('scheren') || has('gift') || has('saugnapf') || has('blutzwicker') || has('zwickhand') || has('fress') || has('wuerg'), glass: has('glas'), stalkEyes: has('augen'),
     ownEyes: !has('augen') && !has('hypnoaugen'),
-    foot: has('saugfuesse') ? 'pads' : has('flink') ? 'slim' : has('minifuesse') ? 'mini' : 'plain',
+    foot: has('saugfuesse') ? 'pads' : has('flink') ? 'slim' : has('minifuesse') ? 'mini' : has('trampel') ? 'stomp' : has('zickzack') ? 'zick' : 'plain',
   };
 }
 export const NONE: Dress = dressOf([]);
@@ -426,6 +433,8 @@ const blutHand: Hand = (b, r, t, sx) => {
   bloodDrop(b, M, 0.036 * s);
 };
 const HANDS: Partial<Record<ModId, Hand>> = { scheren: schereHand, gift: giftHand, saugnapf: saugHand, blutzwicker: blutHand };
+/** the hands of Gespräch 5 come later in the file (they are built after the other parts) */
+const lateHands = (): Partial<Record<ModId, Hand>> => ({ fress: fressHand, wuerg: wuergHand });
 const scheren: Fixed = ({ b, r, t }) => {
   arms(b, r, t, BIG);
   for (const sx of [-1, 1]) schereHand(b, r, t, sx);
@@ -499,7 +508,7 @@ const teilen: Fixed = ({ b, r, t, sp, d }) => {
     for (const e of [-1, 1]) {
       const ex = c.clone().add(v(e * R * 0.38, R * 0.22, R * 0.82));
       b.add(ball(8, 6), at(ex.x, ex.y, ex.z, 0, 0, 0, R * 0.26), '#ffffff', 0.9, 0.2);
-      b.add(ball(6, 5), at(ex.x, ex.y, ex.z + R * 0.16, 0, 0, 0, R * 0.14), '#200a2c', 1);
+      b.add(ball(6, 5), at(ex.x, ex.y, ex.z + R * 0.16, 0, 0, 0, R * 0.14), '#2a1018', 1);
     }
   }
 };
@@ -606,7 +615,152 @@ export function miniFoot(b: Adder, hip: V3, foot: V3, s: number, side: number, t
   for (const dx of [-1, 0, 1]) b.add(ball(6, 5), at(foot.x + dx * 0.03 * s, foot.y + 0.022 * s, foot.z + 0.09 * s, 0, 0, 0, 0.02 * s, 0.018 * s, 0.022 * s), '#fff1d6', 0.7);
 }
 
-const FIXED: Partial<Record<ModId, Fixed>> = { hoerner, helm, hypnoaugen, leucht, dickhaut, glas, riese, nippelbauch, scheren, gift, saugnapf, blutzwicker, platten, stacheln, wut, teilen, explosion, hypnoblick };
+// ---------------------------------------------------------------- Gespräch 5: the changes named after Lowkey's list
+/** Schwabbelleib (Gwobbler): glossy jelly bulges along the back and on the flanks, each with a bright highlight. On the beetles they wobble
+ * as a moving part; on the Nippelzwicker they sit in its torso (built all round like its other body parts) */
+function jelly(b: Adder, r: Rig, t: Tone) {
+  const s = r.bs, spots: { p: V3; n: V3; R: number }[] = [];
+  ridge(r, 3, 0, r.rows[0] - 0.02, r.rows[1] + 0.1).forEach((q, i) => spots.push({ p: q.p, n: q.n, R: (0.17 - i * 0.025) * s }));
+  for (const sx of [-1, 1]) {
+    const z = lerp(r.rows[0], r.rows[1], 0.45), q = topAt(r, sx * halfWidth(r, z) * 0.76, z);
+    if (q) spots.push({ p: q.p, n: q.n, R: 0.12 * s });
+  }
+  for (const { p, n, R } of spots) {
+    b.add(ball(14, 10), along(p.clone().addScaledVector(n, R * 0.2), n, R, R * 0.7, R), (q) => mixCol(t.deep, t.light, q.y * 0.5 + 0.55), 0.98, 0.25);
+    b.add(ball(8, 6), along(p.clone().addScaledVector(n, R * 0.8).add(v(-R * 0.25, 0, R * 0.2)), n, R * 0.3, R * 0.12, R * 0.24), '#ffffff', 1, 0.8);
+  }
+}
+/** the middle of the back (where the wobbling jelly and the crest turn) */
+const backMid = (r: Rig) => topAt(r, 0, lerp(r.rows[0], r.rows[1], 0.45))?.p ?? r.core.c.clone();
+
+/** Elektrohaut (Zwuuk): glowing zigzag lines over the back, spark knots in dark sockets and two little rods with a glowing ball (it flickers,
+ * see `shimmer` in beetles.ts) */
+const elektro: Fixed = ({ b, r, t }) => {
+  const s = r.bs, hot = mixHex(t.base, '#ffffff', 0.55);
+  for (const sx of [-1, 1]) {
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 6; i++) { const z = lerp(r.rows[0], r.rows[1] + 0.06, i / 6); pts.push([sx * halfWidth(r, z) * (i % 2 ? 0.66 : 0.24), z]); }
+    const line = over(r, pts, 0.014);
+    // one short straight tube per stroke: the corners stay sharp like a lightning
+    for (let i = 0; i + 1 < line.length; i++) b.add(tube([line[i], line[i].clone().lerp(line[i + 1], 0.5), line[i + 1]], () => 0.022 * s, 6, 6), at(0, 0, 0), hot, 0.6, 1);
+  }
+  ridge(r, 3, 0, r.rows[0] - 0.02, r.rows[1] + 0.1).forEach(({ p, n }) => {
+    b.add(ball(10, 6), along(p.clone().addScaledVector(n, -0.005), n, 0.075 * s, 0.03 * s, 0.075 * s), t.deep, 0.5);
+    b.add(ball(8, 6), at(p.x + n.x * 0.03 * s, p.y + n.y * 0.03 * s, p.z + n.z * 0.03 * s, 0, 0, 0, 0.045 * s), '#effdff', 1, 1);
+  });
+  for (const sx of [-1, 1]) {
+    const z = lerp(r.rows[0], r.rows[1], 0.25), q = topAt(r, sx * halfWidth(r, z) * 0.42, z);
+    if (!q) continue;
+    const tip = q.p.clone().addScaledVector(q.n.clone().add(v(sx * 0.3, 0, 0)).normalize(), 0.2 * s);
+    b.add(tube([q.p, q.p.clone().lerp(tip, 0.5), tip], (u) => (0.024 - u * 0.008) * s, 6, 6), at(0, 0, 0), t.deep, 0.7);
+    b.add(ball(8, 6), at(tip.x, tip.y, tip.z, 0, 0, 0, 0.055 * s), (c) => mixCol(t.base, '#ffffff', c.y * 0.5 + 0.5), 1, 1);
+  }
+};
+
+/** Fressmaul (Mnum): the hand is one round mouth – two fat lips gaping, pale teeth, a dark gullet and a tongue */
+const fressHand: Hand = (b, r, t, sx) => {
+  const s = r.bs, W = v(sx * r.hand.x, r.hand.y, r.hand.z), M = W.clone().add(v(-sx * 0.02 * s, 0.03 * s, 0.15 * s)), R = 0.19 * s;
+  b.add(ball(10, 8), at(M.x, M.y, M.z, 0, 0, 0, R * 0.78, R * 0.32, R * 0.72), '#3a0c14', 0.3);
+  for (const up of [1, -1]) {
+    b.add(ball(14, 10), at(M.x, M.y + up * R * 0.44, M.z, -up * 0.3, 0, 0, R * 1.02, R * 0.38, R * 0.92), (p) => mixCol(t.deep, t.light, p.y * up * 0.45 + 0.5), 0.8);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 3 - 0.5) * 1.7;
+      b.add(spike, along(M.clone().add(v(Math.sin(a) * R * 0.66, up * R * 0.1, Math.cos(a) * R * 0.58)), v(0, -up, 0.15), 0.03 * s, 0.07 * s, 0.03 * s), '#fff8ec', 0.9, 0.1);
+    }
+  }
+  b.add(ball(8, 6), at(M.x, M.y - R * 0.08, M.z + R * 0.3, 0, 0, 0, R * 0.32, R * 0.12, R * 0.38), '#ff7a9a', 0.8);
+};
+/** Würgeschleim (Gweup): a fist of green slime with bubbles in it and drips hanging from it */
+const wuergHand: Hand = (b, r, t, sx) => {
+  const s = r.bs, W = v(sx * r.hand.x, r.hand.y, r.hand.z), C = W.clone().add(v(0, 0.03 * s, 0.12 * s)), R = 0.16 * s;
+  b.add(ball(14, 10), at(C.x, C.y, C.z, 0, 0, 0, R * 1.1, R * 0.95, R * 1.2), (p) => mixCol(t.deep, t.light, p.y * 0.5 + 0.55), 1, 0.3);
+  for (const [lon, lat, k] of [[0.4, 0.5, 0.26], [-0.6, 0.2, 0.2], [1.6, 0.7, 0.16]] as const) {
+    const d = v(Math.cos(lat) * Math.sin(lon * sx), Math.sin(lat), Math.cos(lat) * Math.cos(lon));
+    const p = C.clone().add(v(d.x * R * 1.08, d.y * R * 0.92, d.z * R * 1.16));
+    b.add(ball(8, 6), at(p.x, p.y, p.z, 0, 0, 0, R * k), mixHex(t.light, '#ffffff', 0.5), 1, 0.6);
+  }
+  // drips: stretched hanging blobs, a drop under each
+  for (const k of [-0.55, 0.15, 0.6]) {
+    const top = C.clone().add(v(k * R * 0.9 * sx, -R * 0.7, k * R * 0.4)), len = (0.08 + Math.abs(k) * 0.03) * s;
+    b.add(ball(8, 6), at(top.x, top.y - len * 0.5, top.z, 0, 0, 0, R * 0.2, len * 0.6, R * 0.2), t.base, 1, 0.2);
+    b.add(ball(8, 6), at(top.x, top.y - len * 1.05, top.z, 0, 0, 0, R * 0.25), (p) => mixCol(t.base, t.light, p.y * 0.5 + 0.5), 1, 0.3);
+  }
+};
+const fress: Fixed = ({ b, r, t }) => { arms(b, r, t); for (const sx of [-1, 1]) fressHand(b, r, t, sx); };
+const wuerg: Fixed = ({ b, r, t }) => { arms(b, r, t); for (const sx of [-1, 1]) wuergHand(b, r, t, sx); };
+
+/** Stachelkamm (Tzrak): a tall crest along the middle of the back – red spikes with a fin of skin between them. On the beetles it stands
+ * up when it shoots (a moving part); on the Nippelzwicker it sits on its back */
+function crest(b: Adder, r: Rig, t: Tone) {
+  const s = r.bs * 1.1;
+  ridge(r, 6, 0, r.rows[0] + 0.02, r.rows[1] + 0.06).forEach(({ p, n, k }) => {
+    const hgt = (0.3 + 0.22 * Math.sin(k * Math.PI)) * s, dir = n.clone().add(v(0, 0, -0.35)).normalize();
+    b.add(cone, along(p.clone().addScaledVector(n, -0.01), dir, 0.03 * s, hgt * 0.8, 0.12 * s), (q) => mixCol(t.deep, t.base, q.y), 0.6);
+    b.add(cone, along(p, dir, 0.05 * s, hgt * 1.12, 0.05 * s), (q) => mixCol(t.base, '#fff0f4', q.y ** 1.5), 0.9);
+  });
+}
+
+/** Schattenschleier (Ghade): a dark cloak laid over the back, a ragged hem, wisps of shadow rising at the rear and a glowing clasp */
+const schleier: Fixed = ({ b, r, t }) => {
+  const s = r.bs, dark = mixHex(t.base, INK, 0.6);
+  ridge(r, 4, 0, lerp(r.rows[0], r.rows[1], 0.1), r.rows[1] + 0.04).forEach(({ p, n, k }) => {
+    const w = halfWidth(r, p.z) * (0.95 + k * 0.12) + 0.02 * s;
+    b.add(ballFull(14, 7), along(p.clone().addScaledVector(n, 0.018 * s), n, w, 0.05 * s, 0.22 * s), (q) => mixCol(dark, t.base, clamp(q.y * 0.6 + 0.45)), 0.35, 0.1);
+  });
+  // the hem: dark points hanging down at the sides
+  for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const z = lerp(r.rows[0], r.rows[1], 0.2 + i * 0.25), q = topAt(r, sx * halfWidth(r, z) * 0.9, z);
+    if (q) b.add(cone, along(q.p.clone().addScaledVector(q.n, 0.02 * s), v(sx * 0.4, -1, -0.1), 0.05 * s, (0.11 + (i % 2) * 0.04) * s, 0.03 * s), dark, 0.3);
+  }
+  // wisps of shadow curling up from the rear, fading to the change's colour
+  for (const sx of [-1, 1]) {
+    const q = topAt(r, sx * 0.08 * s, r.rows[1] + 0.06);
+    if (!q) continue;
+    const P = [q.p.clone(), q.p.clone().add(v(sx * 0.05 * s, 0.14 * s, -0.04 * s)), q.p.clone().add(v(sx * 0.14 * s, 0.26 * s, 0.0)), q.p.clone().add(v(sx * 0.06 * s, 0.36 * s, 0.04 * s))];
+    b.add(tube(P, (u) => 0.045 * s * (1 - u * 0.8), 12, 6), at(0, 0, 0), (p) => mixCol(dark, t.light, clamp((p.y - P[0].y) / (0.36 * s))), 0.3, (p) => clamp((p.y - P[0].y) / (0.36 * s)) * 0.6);
+  }
+  const front = topAt(r, 0, lerp(r.rows[0], r.rows[1], 0.1));
+  if (front) {
+    b.add(torus, alongZ(front.p.clone().addScaledVector(front.n, 0.05 * s), front.n, 0.06 * s, 0.06 * s, 0.06 * s), '#c8b0ff', 0.9);
+    b.add(ball(8, 6), at(front.p.x + front.n.x * 0.07 * s, front.p.y + front.n.y * 0.07 * s, front.p.z + front.n.z * 0.07 * s, 0, 0, 0, 0.045 * s), t.light, 1, 1);
+  }
+};
+
+/** Trampelfüße (Dromp): a heavy round hoof with a dark sole rim and three blunt pale toes (on a species with legs, at each leg's tip) */
+export function stompFoot(b: Adder, p: V3, s: number, t: Tone) {
+  b.add(ball(12, 8), at(p.x, p.y + 0.06 * s, p.z + 0.02 * s, 0, 0, 0, 0.13 * s, 0.075 * s, 0.15 * s), (q) => mixCol(t.deep, t.base, q.y * 0.5 + 0.5), 0.6);
+  b.add(torus, at(p.x, p.y + 0.025 * s, p.z + 0.02 * s, Math.PI / 2, 0, 0, 0.125 * s, 0.145 * s, 0.1 * s), t.deep, 0.5);
+  for (const dx of [-1, 0, 1]) b.add(ball(6, 5), at(p.x + dx * 0.065 * s, p.y + 0.04 * s, p.z + 0.155 * s, 0, 0, 0, 0.042 * s, 0.036 * s, 0.042 * s), '#fff1d6', 0.7);
+}
+/** Zickzack-Beine (Wizik): a thin leg that bends like a lightning (three strokes, light and colour in turn), sharp knees, a pointed foot */
+export function zickLeg(b: Adder, hip: V3, knee: V3, foot: V3, s: number, side: number, t: Tone) {
+  const k2 = knee.clone().lerp(foot, 0.5).add(v(-side * 0.08 * s, 0.07 * s, 0.03 * s)), end = foot.clone().add(v(0, 0.02 * s, 0));
+  const pts = [hip, knee, k2, end];
+  for (let i = 0; i < 3; i++) b.add(tube([pts[i], pts[i].clone().lerp(pts[i + 1], 0.5), pts[i + 1]], () => (0.04 - i * 0.007) * s, 6, 6), at(0, 0, 0), i % 2 ? t.light : t.base, 0.75);
+  for (const k of [knee, k2]) b.add(ball(8, 6), at(k.x, k.y, k.z, 0, 0, 0, 0.045 * s), t.deep, 0.7);
+  b.add(cone, along(end, v(side * 0.2, -0.12, 1), 0.035 * s, 0.14 * s, 0.035 * s), (q) => mixCol(t.base, '#ffffff', q.y), 0.85);
+}
+
+/** Unbeugsam (Brutluk): a riveted iron band round the brow with three blunt studs, and a stitched scar over the crown */
+const unbeugsam: Fixed = ({ b, r, t }) => {
+  const h = r.hs, H = r.head, lat = 0.42;
+  const band = (lon: number, lift: number) => { const q = ellAt(H, lon, lat); return { p: q.p.addScaledVector(q.n, lift), n: q.n }; };
+  const pts = Array.from({ length: 9 }, (_, i) => band(-1.35 + (2.7 * i) / 8, 0.02 * h).p);
+  b.add(tube(pts, () => 0.042 * h, 16, 6), at(0, 0, 0), (p) => mixCol(t.deep, t.light, clamp((p.y - H.c.y) / H.r.y + 0.2)), 0.95);
+  for (const lon of [-1.0, -0.33, 0.33, 1.0]) { const q = band(lon, 0.06 * h); b.add(ball(6, 5), at(q.p.x, q.p.y, q.p.z, 0, 0, 0, 0.028 * h), '#eef3fb', 1); }
+  for (const lon of [-0.7, 0, 0.7]) { const q = band(lon, 0.04 * h); b.add(cone, along(q.p, q.n, 0.05 * h, 0.1 * h, 0.05 * h), (p) => mixCol(t.base, '#f4f8ff', p.y), 0.95); }
+  // the scar: a dark line across the crown, three stitches over it
+  const C = r.crown, A = C.clone().add(v(-0.14 * h, -0.02 * h, -0.05 * h)), B = C.clone().add(v(0.12 * h, 0.005 * h, 0.05 * h));
+  b.add(tube([A, A.clone().lerp(B, 0.5).add(v(0, 0.02 * h, 0)), B], () => 0.018 * h, 8, 5), at(0, 0, 0), '#5a1820', 0.4);
+  for (let i = 1; i <= 3; i++) {
+    const m = A.clone().lerp(B, i / 4).add(v(0, 0.02 * h, 0)), d = v(-(B.z - A.z), 0, B.x - A.x).normalize().multiplyScalar(0.05 * h);
+    b.add(tube([m.clone().sub(d), m.clone().add(v(0, 0.012 * h, 0)), m.clone().add(d)], () => 0.009 * h, 6, 4), at(0, 0, 0), '#f2e6d0', 0.6);
+  }
+};
+
+const FIXED: Partial<Record<ModId, Fixed>> = { hoerner, helm, hypnoaugen, leucht, dickhaut, glas, riese, nippelbauch, scheren, gift, saugnapf, blutzwicker, platten, stacheln, wut, teilen, explosion, hypnoblick, elektro, fress, wuerg, schleier, unbeugsam };
+/** what the Nippelzwicker builds into itself: the fixed parts, and the two that move on the beetles (jelly, crest) sit still on it */
+const NIP_FIXED: Partial<Record<ModId, Fixed>> = { ...FIXED, schwabbel: ({ b, r, t }) => jelly(b, r, t), kamm: ({ b, r, t }) => crest(b, r, t) };
 
 /** the little feet of a species without legs (the others get theirs in `legs()` of beetles.ts) */
 const stubFeet: Fixed = ({ b, r, t, d }) => {
@@ -619,6 +773,12 @@ const stubFeet: Fixed = ({ b, r, t, d }) => {
     } else if (slim) {
       b.add(tube([hip, knee, foot], (u) => (0.042 - u * 0.018) * s, 14, 7), at(0, 0, 0), (p) => mixCol(t.base, '#e8f0ff', Math.floor(p.y * 22) % 2), 0.7);
       for (let i = 0; i < 2; i++) b.add(cone, along(foot.clone().add(v(sx * (0.02 + i * 0.03), 0.05 + i * 0.03, -0.03)), v(sx * 0.3, 0.2, -1), 0.03 * s, 0.22 * s, 0.03 * s), (q) => mixCol(t.base, '#ffffff', q.y), 0.8);
+    } else if (d.foot === 'stomp') {
+      // Gespräch 5: a short thick leg on a heavy hoof
+      b.add(tube([hip, knee, foot.clone().add(v(0, 0.08 * s, 0))], (u) => (0.075 - u * 0.02) * s, 10, 7), at(0, 0, 0), t.deep, 0.5);
+      stompFoot(b, v(foot.x, r.ground, foot.z), s, t);
+    } else if (d.foot === 'zick') {
+      zickLeg(b, hip, knee, foot, s, sx, t);
     } else {
       b.add(tube([hip, knee, foot.clone().add(v(0, 0.05, 0))], (u) => (0.06 - u * 0.025) * s, 10, 7), at(0, 0, 0), t.deep, 0.5);
       pad(b, foot, 0.12 * s, t);
@@ -654,7 +814,7 @@ export function addFirst(sp: Species, d: Dress, b: Builder) {
 /** after the body: every part that sits still */
 export function addFixed(sp: Species, d: Dress, b: Builder) {
   build(sp, d, d.ids, (id) => FIXED[id], b);
-  if (RIGS[sp].legW === null && d.foot !== 'plain') build(sp, d, [d.foot === 'pads' ? 'saugfuesse' : d.foot === 'mini' ? 'minifuesse' : 'flink'], () => stubFeet, b);
+  if (RIGS[sp].legW === null && d.foot !== 'plain') build(sp, d, [d.foot === 'pads' ? 'saugfuesse' : d.foot === 'mini' ? 'minifuesse' : d.foot === 'stomp' ? 'trampel' : d.foot === 'zick' ? 'zickzack' : 'flink'], () => stubFeet, b);
 }
 export const rigOf = (sp: Species) => RIGS[sp];
 
@@ -671,17 +831,17 @@ const FRAME = {
   back: new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1),
   front: new THREE.Matrix4().set(-1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1),
 };
-const NIP_BACK: readonly ModId[] = ['platten', 'stacheln', 'teilen', 'explosion'];
-const NIP_BODY: readonly ModId[] = ['leucht', 'dickhaut', 'glas', 'riese'];
-const NIP_HEAD: readonly ModId[] = ['hoerner', 'helm', 'wut'];
+const NIP_BACK: readonly ModId[] = ['platten', 'stacheln', 'teilen', 'explosion', 'kamm', 'schleier'];
+const NIP_BODY: readonly ModId[] = ['leucht', 'dickhaut', 'glas', 'riese', 'schwabbel', 'elektro'];
+const NIP_HEAD: readonly ModId[] = ['hoerner', 'helm', 'wut', 'unbeugsam'];
 /** the key of what the Nippelzwicker's torso, head, hands and feet wear from the workshop (its own traits are in nippel.ts) */
 export function nipParts(d: Dress) {
   const pick = (list: readonly ModId[]) => d.ids.filter((id) => list.includes(id));
   return {
     torso: pick([...NIP_BODY, ...NIP_BACK]).join(',') + (d.mini ? '~' : ''),
     head: [...pick(NIP_HEAD), ...(d.has('hypnoblick') && !d.has('hypnoaugen') ? ['hypnoblick'] : [])].join(','),
-    hand: (['zwickhand', 'scheren', 'gift', 'saugnapf', 'blutzwicker'] as const).find((id) => d.has(id)) ?? '',
-    foot: d.has('minifuesse') ? 'mini' : d.has('sprung') ? 'spring' : d.has('saugfuesse') ? 'pads' : d.has('flink') ? 'slim' : 'plain',
+    hand: (['zwickhand', 'scheren', 'gift', 'saugnapf', 'blutzwicker', 'fress', 'wuerg'] as const).find((id) => d.has(id)) ?? '',
+    foot: d.has('minifuesse') ? 'mini' : d.has('sprung') ? 'spring' : d.has('saugfuesse') ? 'pads' : d.has('flink') ? 'slim' : d.has('trampel') ? 'stomp' : d.has('zickzack') ? 'zick' : 'plain',
   };
 }
 export type NipFoot = ReturnType<typeof nipParts>['foot'];
@@ -693,11 +853,11 @@ export function nipFirst(d: Dress, belly: boolean, b: Adder) {
 export function nipTorsoParts(d: Dress, belly: boolean, b: Adder) {
   const r = nipTorso(belly), body = d.ids.filter((id) => NIP_BODY.includes(id) && id !== 'riese');
   // the body parts go all round: over the belly and down the back (seen from above it is mostly the big head)
-  build('nippel', d, body, (id) => FIXED[id], framed(b, FRAME.front), r);
-  build('nippel', d, body.filter((id) => id !== 'glas'), (id) => FIXED[id], framed(b, FRAME.back), r);
+  build('nippel', d, body, (id) => NIP_FIXED[id], framed(b, FRAME.front), r);
+  build('nippel', d, body.filter((id) => id !== 'glas'), (id) => NIP_FIXED[id], framed(b, FRAME.back), r);
   // Riesenwuchs: the thick muscles sit up at its shoulders, the veins run over its chest
   if (d.has('riese')) build('nippel', d, ['riese'], (id) => FIXED[id], framed(b, FRAME.front), { ...r, rows: [0.9, 0.36] });
-  build('nippel', d, d.ids.filter((id) => NIP_BACK.includes(id)), (id) => FIXED[id], framed(b, FRAME.back), r);
+  build('nippel', d, d.ids.filter((id) => NIP_BACK.includes(id)), (id) => NIP_FIXED[id], framed(b, FRAME.back), r);
 }
 /** into its head (built around the top of the neck, `neck`): horns, helmet, the anger mark, the socket of the third eye */
 export function nipHeadParts(d: Dress, b: Adder, neck: V3) {
@@ -709,7 +869,7 @@ const NIP_HAND = 0.7;
 const handRig = (): Rig => ({ ...RIGS.nippel, hand: v(0, 0, 0), bs: NIP_HAND });
 const handFrame = (side: number) => new THREE.Matrix4().makeRotationY(side * Math.PI / 2);
 export function nipHand(id: string, side: number, b: Adder) {
-  const f = HANDS[id as ModId];
+  const f = HANDS[id as ModId] ?? lateHands()[id as ModId];
   if (f) f(framed(b, handFrame(side)), handRig(), tone('nippel', id as ModId), side);
 }
 /** the part of a hand that snaps (the upper jaw of the big pincers), built around the wrist; false when the hand has none */
@@ -744,11 +904,19 @@ export function nipFoot(style: NipFoot, side: number, hipY: number, b: Adder) {
     b.add(tube(helix, () => 0.02, 60, 6), at(0, 0, 0), (p) => mixCol(t.base, t.light, clamp((p.y - A.y) / (K.y - A.y))), 0.9);
     b.add(ball(12, 8), at(A.x, g + 0.03, A.z + 0.05, 0, 0, 0, 0.08, 0.035, 0.12), (p) => mixCol(t.deep, t.base, p.y * 0.5 + 0.5), 0.6);
     for (const k of [-1, 0, 1]) b.add(ball(6, 5), at(A.x + k * 0.04, g + 0.025, A.z + 0.16, 0, 0, 0, 0.026, 0.022, 0.04), t.light, 0.6);
+  } else if (style === 'stomp') {
+    // Gespräch 5 – Trampelfüße: a thick short leg on a heavy hoof
+    const t = tone('nippel', 'trampel');
+    b.add(tube([v(0, 0, 0), v(s * 0.03, g * 0.5, 0.02), v(s * 0.05, g + 0.07, 0.04)], (u) => 0.065 - u * 0.012, 8, 8), at(0, 0, 0), t.deep, 0.5);
+    stompFoot(b, v(s * 0.05, g, 0.03), 0.75, t);
+  } else if (style === 'zick') {
+    // Gespräch 5 – Zickzack-Beine: the lightning leg
+    zickLeg(b, v(0, 0, 0), v(s * 0.1, g * 0.4, 0.05), v(s * 0.06, g, 0.05), 0.7, s, tone('nippel', 'zickzack'));
   }
 }
 
 // ---------------------------------------------------------------- parts that move
-export type MoverKind = 'augen' | 'scheren' | 'sprung' | 'ruft' | 'fluegelchen' | 'zwickhand' | 'hypnoaugen' | 'hypnoblick';
+export type MoverKind = 'augen' | 'scheren' | 'sprung' | 'ruft' | 'fluegelchen' | 'zwickhand' | 'hypnoaugen' | 'hypnoblick' | 'kreisch' | 'schwabbel' | 'kamm' | 'schreck';
 /** what the animation needs to know about the beetle this picture (`stare` 0..1: the warning of Hypnoblick) */
 export interface Live { dt: number; time: number; id: number; phase: number; moving: boolean; wind: number; struck: number; call: number; flies: boolean; flash: number; stare: number }
 export interface Mover {
@@ -829,7 +997,7 @@ function augenSpec(sp: Species): Spec {
     const E = P[2].clone().add(v(0, 0.1 * h, 0.03 * h)), R = 0.17 * h;
     b.add(ball(16, 12), at(E.x, E.y, E.z, 0, 0, 0, R), '#fff7ee', 0.9, 0.2);
     b.add(ball(12, 10), at(E.x, E.y + R * 0.03, E.z + R * 0.52, 0, 0, 0, R * 0.74, R * 0.8, R * 0.5), t.base, 0.8);
-    b.add(ball(12, 10), at(E.x, E.y + R * 0.05, E.z + R * 0.76, 0, 0, 0, R * 0.44, R * 0.52, R * 0.3), '#200a2c', 1);
+    b.add(ball(12, 10), at(E.x, E.y + R * 0.05, E.z + R * 0.76, 0, 0, 0, R * 0.44, R * 0.52, R * 0.3), '#2a1018', 1);
     b.add(ball(8, 6), at(E.x - s * R * 0.12, E.y + R * 0.34, E.z + R * 0.96, 0, 0, 0, R * 0.17), '#ffffff', 1, 1);
   }
   return { geo: b.build(), pivot: v(0, y0, z0) };
@@ -892,12 +1060,56 @@ function ruftSpec(sp: Species): Spec {
   return { geo: b.build(), pivot: P[0].clone() };
 }
 
+/** Gespräch 5 – Kreischmaul (Kreesh): a gaping beak low on the face – two flat mandibles with pale teeth, a dark throat and a glowing
+ * tongue. It opens wide and shakes when it shrieks (`call`) */
+function kreischSpec(sp: Species): Spec {
+  const r = RIGS[sp], t = tone(sp, 'kreisch'), H = r.head, h = r.hs, b = new Builder();
+  const B = v(0, H.c.y - H.r.y * 0.3, H.c.z + H.r.z * 0.82);
+  b.add(torus, alongZ(B, v(0, 0.05, 1), 0.12 * h, 0.1 * h, 0.16 * h), t.deep, 0.6);
+  for (const up of [1, -1]) {
+    b.add(cone, along(B.clone().add(v(0, up * 0.035 * h, 0)), v(0, up * 0.42, 1), 0.15 * h, 0.3 * h, 0.07 * h), (p) => mixCol(t.base, t.light, p.y), 0.85);
+    for (const sx of [-1, 0, 1]) b.add(spike, along(B.clone().add(v(sx * 0.07 * h, up * 0.05 * h, 0.09 * h)), v(0, -up, 0.3), 0.018 * h, 0.05 * h, 0.018 * h), '#fff6ea', 0.9);
+  }
+  b.add(ball(10, 8), at(B.x, B.y, B.z + 0.02 * h, 0, 0, 0, 0.09 * h, 0.07 * h, 0.05 * h), '#3a0828', 0.3);
+  b.add(ball(8, 6), at(B.x, B.y - 0.035 * h, B.z + 0.06 * h, 0, 0, 0, 0.05 * h, 0.02 * h, 0.06 * h), '#ffa8e0', 0.7, 0.6);
+  return { geo: b.build(), pivot: B.clone() };
+}
+/** Gespräch 5 – Schwabbelleib on a beetle: the jelly wobbles (harder right after a blow) */
+function schwabbelSpec(sp: Species): Spec {
+  const r = RIGS[sp], b = new Builder();
+  jelly(b, r, tone(sp, 'schwabbel'));
+  return { geo: b.build(), pivot: backMid(r) };
+}
+/** Gespräch 5 – Stachelkamm on a beetle: half laid down, it stands up when the spikes fly (`call`) */
+function kammSpec(sp: Species): Spec {
+  const r = RIGS[sp], b = new Builder();
+  crest(b, r, tone(sp, 'kamm'));
+  return { geo: b.build(), pivot: backMid(r) };
+}
+/** Gespräch 5 – Schreckhaft (Eep): two thin feelers with fluffy pompoms on the forehead and a big sweat drop beside the eye; they tremble,
+ * and shake hard when it gives a start (`call`) */
+function schreckSpec(sp: Species): Spec {
+  const r = RIGS[sp], t = tone(sp, 'schreck'), h = r.hs, C = r.crown, b = new Builder();
+  for (const sx of [-1, 1]) {
+    const P = [C.clone().add(v(sx * 0.07 * h, -0.02 * h, 0)), C.clone().add(v(sx * 0.15 * h, 0.16 * h, 0.03 * h)), C.clone().add(v(sx * 0.27 * h, 0.3 * h, 0))];
+    b.add(tube(P, (u) => (0.022 - u * 0.008) * h, 10, 6), at(0, 0, 0), (p) => mixCol(t.deep, t.base, clamp((p.y - C.y) / (0.3 * h))), 0.6);
+    const top = P[2].clone().add(v(0, 0.06 * h, 0));
+    b.add(ball(12, 8), at(top.x, top.y, top.z, 0, 0, 0, 0.085 * h), (p) => mixCol(t.base, t.light, p.y * 0.5 + 0.5), 0.5, 0.3);
+    b.add(ball(6, 5), at(top.x - 0.03 * h, top.y + 0.04 * h, top.z + 0.05 * h, 0, 0, 0, 0.025 * h), '#ffffff', 1, 0.6);
+  }
+  const e = r.eye, D = v(e.x + e.r * 1.5, e.y + e.r * 0.5, e.z - e.r * 0.2);
+  b.add(ball(10, 8), at(D.x, D.y, D.z, 0, 0, 0, 0.05 * h, 0.065 * h, 0.04 * h), (p) => mixCol('#7ad0ff', '#eafaff', p.y * 0.5 + 0.5), 1, 0.4);
+  b.add(spike, at(D.x, D.y + 0.08 * h, D.z, 0, 0, 0, 0.03 * h, 0.05 * h, 0.025 * h), '#bfeaff', 1, 0.4);
+  return { geo: b.build(), pivot: C.clone() };
+}
+
 const specs = new Map<string, Spec>();
 function specOf(sp: Species, id: ModId): Spec | null {
   const key = `${sp}|${id}`;
   let s = specs.get(key);
   if (!s) {
-    s = id === 'augen' ? augenSpec(sp) : id === 'scheren' ? scherenSpec(sp) : id === 'sprung' ? sprungSpec(sp) : id === 'ruft' ? ruftSpec(sp) : id === 'zwickhand' ? zwickSpec(sp) : undefined;
+    s = id === 'augen' ? augenSpec(sp) : id === 'scheren' ? scherenSpec(sp) : id === 'sprung' ? sprungSpec(sp) : id === 'ruft' ? ruftSpec(sp) : id === 'zwickhand' ? zwickSpec(sp)
+      : id === 'kreisch' ? kreischSpec(sp) : id === 'schwabbel' ? schwabbelSpec(sp) : id === 'kamm' ? kammSpec(sp) : id === 'schreck' ? schreckSpec(sp) : undefined;
     if (!s) return null;
     specs.set(key, s);
   }
@@ -914,9 +1126,9 @@ export function skin(geo: THREE.BufferGeometry, mat: Lit, edge: THREE.Material) 
 /** which moving parts a species really mounts: the Nippelzwicker has its own eyes, pincer and feet (nippel.ts builds the big pincer
  * and the spring legs into its arms and legs); its third eye only shows when the Hypnoaugen are off */
 const mounts = (sp: Species, d: Dress, id: ModId) =>
-  sp !== 'nippel' || (!['hypnoaugen', 'zwickhand', 'scheren', 'sprung'].includes(id) && (id !== 'hypnoblick' || !d.has('hypnoaugen')));
+  sp !== 'nippel' || (!['hypnoaugen', 'zwickhand', 'scheren', 'sprung', 'schwabbel', 'kamm'].includes(id) && (id !== 'hypnoblick' || !d.has('hypnoaugen')));
 /** parts that sit on the head: on the Nippelzwicker they go into its turning head */
-const ON_HEAD: readonly ModId[] = ['augen', 'ruft', 'hypnoblick'];
+const ON_HEAD: readonly ModId[] = ['augen', 'ruft', 'hypnoblick', 'kreisch', 'schreck'];
 
 /** put the moving parts of `d` onto `into` and hand back what is needed to animate them; `head` is a head that turns on its own
  * (the Nippelzwicker's, with its pivot): the head's parts go there */
@@ -1008,6 +1220,21 @@ export function tick(list: Mover[], sp: Species, s: Live) {
       const swell = 1 + (m.kind === 'hypnoblick' ? 0.4 : 0.12) * m.glowK;
       m.spins.forEach((o, i) => { o.rotation.z = (i % 2 ? 1 : -1) * m.spin; const k = o.userData.size * swell; o.scale.set(k, k, o.scale.z); });
       m.glow!.uniforms.uGlow.value = (m.kind === 'hypnoblick' ? 0.9 : 1.1) + 0.25 * Math.sin(s.time * 4 + s.id) + m.glowK * 4.5;
+    } else if (m.kind === 'kreisch') {
+      // Gespräch 5: the beak trembles a little; on the shriek it gapes wide and shakes
+      h.scale.set(1 + 0.25 * s.call, 1 + 0.75 * s.call + 0.05 * Math.sin(s.time * 6 + s.id), 1 + 0.15 * s.call);
+      h.rotation.z = Math.sin(s.time * 55) * 0.12 * s.call;
+    } else if (m.kind === 'schwabbel') {
+      // the jelly wobbles, much more right after a blow
+      const w = Math.sin(s.time * 7.5 + s.id) * (0.05 + 0.3 * s.flash) + (s.moving ? Math.sin(s.phase * 2) * 0.04 : 0);
+      h.scale.set(1 - w * 0.5, 1 + w, 1 - w * 0.5);
+    } else if (m.kind === 'kamm') {
+      // half laid down; it rises a little on the windup and stands up straight when the spikes fly
+      h.scale.set(1, 0.78 + 0.12 * s.wind + 0.5 * s.call + Math.sin(s.time * 24) * 0.03 * s.call, 1);
+    } else if (m.kind === 'schreck') {
+      // the feelers tremble all the time, hard when it gives a start
+      const k = 1 + 4 * s.call;
+      h.rotation.set(Math.sin(s.time * 31 + s.id) * 0.035 * k, 0, Math.sin(s.time * 37 + s.id * 2) * 0.05 * k);
     } else if (m.kind === 'ruft') {
       h.rotation.z = 0.38 * s.call + Math.sin(s.time * 2.3 + s.id) * 0.04;
       h.scale.setScalar(1 + 0.22 * s.call * Math.sin(s.time * 45));

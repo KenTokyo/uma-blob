@@ -1,0 +1,65 @@
+/* Die GM-Seite „Testprofile & Seed“ (src/ui/gmprofile.ts) auf gm.css, gmbegegnungen.css und gmseite.css: nur, was dort fehlt (Klassen gq-…).
+   Größen in em der Grundgröße des Overlays (Handy hochkant 375 px ≈ 39 em). Tippflächen mindestens 4,76 em der Grundgröße, Textfelder
+   mindestens 16 px (kommt aus .gb-input). Im Vergleich steht A in Rot-Rosa, B in Mint. */
+
+.overlay.gm-profile { --c: #b89aff; }
+
+.gq-title { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 2em; line-height: 1.1; text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
+.gq-title small { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 0.6em; opacity: 0.7; }
+
+/* ---- Seed */
+.gq-seed { --c: #7affd8; }
+.gs-seg.gq-modus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 999px; }
+.gq-modus .gb-opt { height: auto; min-height: 3.7em; }
+.gq-seedrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.7em; min-width: 0; }
+.gq-seedrow > .gb-field { flex: 1 1 14em; }
+.gq-seedrow .gb-field small { font-size: 0.85em; font-weight: 500; opacity: 0.75; }
+.gq-roll { flex: 1 0 auto; }
+.gq-dice { flex: none; width: 1.7em; height: 1.7em; filter: drop-shadow(0 0.1em 0.25em rgba(20, 4, 34, 0.5)); }
+.gq-roll:active .gq-dice { transform: rotate(-24deg) scale(0.92); }
+
+/* ---- Speichern und die Liste */
+.gq-save { --c: #b89aff; }
+.gq-list { gap: 0.9em; }
+.gq-prof { --c: #b89aff; }
+.gq-prof.open { border-color: color-mix(in srgb, var(--c) 75%, transparent); }
+.gq-phead { display: flex; align-items: center; gap: 0.9em; min-height: 5.6em; padding: 0.9em 1em 0.3em 0.9em; }
+.gq-nr {
+  flex: none; display: grid; place-items: center; width: 2.3em; height: 2.3em; border-radius: 50%; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.6em;
+  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--c) 62%, #fff 28%), color-mix(in srgb, var(--c) 30%, rgba(30, 8, 50, 0.9)) 72%);
+  box-shadow: 0 0 0.6em color-mix(in srgb, var(--c) 40%, transparent);
+}
+.gq-sum { color: #ffe9a8; }
+.gq-rename { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.7em; }
+.gq-rename > .gb-field { flex: 1 1 14em; }
+.gq-rename > .gb-btn { flex: 1 0 auto; }
+.gb-btn.gq-load { color: #bfffee; border-color: rgba(122, 255, 216, 0.75); background: rgba(122, 255, 216, 0.12); }
+
+/* ---- Vergleichen: die Wahl von A und B, dann die Unterschiede */
+.gq-a { --s: #ff8fb0; }
+.gq-b { --s: #7affd8; }
+.gq-pick { --c: #b89aff; }
+.gq-side { display: inline-grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.6em; color: #2a0c38; background: var(--s); box-shadow: 0 0 0.7em color-mix(in srgb, var(--s) 55%, transparent); }
+/* A und B als Auswahlliste: der Knopf trägt die Farbe seiner Seite */
+.al.gq-wahl .al-knopf { border-color: color-mix(in srgb, var(--s) 70%, transparent); box-shadow: 0 0 0.8em color-mix(in srgb, var(--s) 30%, transparent); }
+.gq-diffs { --c: #b89aff; }
+.gq-legend { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.gq-group { display: flex; flex-direction: column; gap: 0.45em; min-width: 0; }
+.gq-gtitle { margin-top: 0.4em; font-size: 1.4em; font-weight: 700; letter-spacing: 0.03em; color: #aaffea; }
+.gq-gtitle small { font-size: 0.8em; opacity: 0.7; }
+.gq-row { display: flex; flex-direction: column; gap: 0.35em; min-width: 0; padding: 0.55em 0.8em; border-radius: 1.1em; background: rgba(8, 2, 20, 0.4); border: 1px solid rgba(160, 255, 232, 0.2); }
+.gq-path { font-size: 1.25em; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.gq-vals { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em; min-width: 0; }
+.gq-val {
+  display: inline-flex; align-items: center; gap: 0.35em; max-width: 100%; padding: 0.2em 0.65em; border-radius: 0.8em; font-size: 1.2em; font-weight: 600; line-height: 1.25;
+  overflow-wrap: anywhere; color: color-mix(in srgb, var(--s) 70%, #fff); background: color-mix(in srgb, var(--s) 14%, rgba(8, 2, 20, 0.6)); border: 1px solid color-mix(in srgb, var(--s) 60%, transparent);
+}
+.gq-arrow { font-size: 1.3em; font-weight: 700; opacity: 0.7; }
+.gq-swatch { flex: none; display: inline-block; width: 1em; height: 1em; border-radius: 0.3em; background: var(--f); border: 1.5px solid rgba(255, 255, 255, 0.7); }
+
+@media (min-width: 640px) {
+  .gq-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; column-gap: 1em; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gq-row:hover { border-color: rgba(160, 255, 232, 0.5); }
+}

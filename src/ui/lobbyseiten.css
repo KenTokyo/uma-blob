@@ -136,7 +136,7 @@
 /* what does not work: dimmed, with a dull shake when it is tapped (the real, own parts of a sketch are not dimmed) */
 [data-ghost] { opacity: 0.6; animation: lob-pop 0.5s var(--spring) backwards; animation-delay: calc(var(--i, 0) * 60ms + 0.5s); }
 [data-ghost].nope { animation: lob-nope 0.42s ease; }
-.pg-blob.own, .pg-rank.own { animation: lob-pop 0.5s var(--spring) backwards; animation-delay: calc(var(--i, 0) * 60ms + 0.5s); }
+.pg-rank.own { animation: lob-pop 0.5s var(--spring) backwards; animation-delay: calc(var(--i, 0) * 60ms + 0.5s); }
 
 .pg-note { display: flex; align-items: flex-start; gap: 0.8em; padding: 0.9em 1.3em 1em; border-radius: 1.6em; font-size: 1.3em; line-height: 1.35; background: rgba(8, 2, 20, 0.4); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); animation: lob-pop 0.5s var(--spring) 0.7s backwards; }
 .pg-note-dot { flex: none; width: 0.7em; height: 0.7em; margin-top: 0.5em; border-radius: 50%; background: var(--c); box-shadow: 0 0 0.7em var(--c); }
@@ -168,12 +168,92 @@
 .pg-price b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.6em; line-height: 1; font-variant-numeric: tabular-nums; }
 .pg-price small { font-size: 1.1em; font-weight: 500; opacity: 0.85; }
 
-/* ---- Blobs: the blob you own and the empty places */
-.pg-blobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9em; }
-.pg-blob { display: flex; flex-direction: column; align-items: center; gap: 0.6em; padding: 1em 0.6em 1em; border-radius: 2em; text-align: center; background: rgba(8, 2, 20, 0.34); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
-.pg-blob b { font-size: 1.6em; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.pg-blob.own { border-color: rgba(122, 255, 190, 0.6); box-shadow: 0 0 1.4em rgba(60, 255, 160, 0.2); background: linear-gradient(180deg, rgba(60, 255, 160, 0.12), rgba(8, 2, 20, 0.34)); }
-.pg-blob.own .pg-pic { border-color: rgba(122, 255, 190, 0.7); }
+/* ---- a page with a part of its own (`.pg-eigen`, so far only Blobs): the head is a compact row (the chooser needs the room), "Das kommt hier hin"
+   sits small in the Vorschau frame under the profile */
+.pg-eigen .pg-head { gap: 1em; }
+.pg-eigen .pg-symbol { width: 5.6em; height: 5.6em; }
+.pg-eigen .pg-symbol .ico { width: 3.8em; height: 3.8em; }
+.pg-eigen .pg-symbol img { width: 4.4em; height: 4.4em; }
+.pg-eigen .pg-title h1 { font-size: 2.6em; }
+.pg-eigen .pg-title p { font-size: 1.3em; }
+.pg-eigen .pg-view { gap: 0.7em; padding: 0.9em 1.1em 1.1em; }
+.pg-eigen .pg-bar h2 { font-size: 1.5em; }
+.pg-later { display: flex; flex-direction: column; gap: 0.5em; }
+.pg-later li { position: relative; padding-left: 1.5em; font-size: 1.2em; line-height: 1.3; opacity: 0.85; animation: lob-pop 0.5s var(--spring) backwards; animation-delay: calc(var(--i, 0) * 70ms + 0.6s); }
+.pg-later li::before { content: ""; position: absolute; left: 0.2em; top: 0.4em; width: 0.5em; height: 0.5em; border-radius: 0.15em; transform: rotate(45deg); background: var(--c); box-shadow: 0 0 0.5em var(--c); }
+
+/* ---- Blobs, left: the chooser, built like the lobby's planet stage. The blob's colours (`--h`, `--hd`, `--hh`) and shape (`--bw`, `--bh`, `--es`)
+   sit on .pg-pick and .pg-prof and change with the blob; the 3D canvas of the shown blob (`.pg-gl.on`) covers the CSS blob once it draws (`.gl`). */
+.pg-pick { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 0.4em; }
+.pg-pickstage {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 0.4em; min-height: 26em; padding: 0.8em 0.8em 3.4em; border-radius: 1.8em; overflow: hidden;
+  background: radial-gradient(70% 70% at 50% 46%, color-mix(in srgb, var(--h, var(--c)) 26%, rgba(70, 40, 120, 0.5)), rgba(14, 4, 34, 0.9));
+  border: 1px solid color-mix(in srgb, var(--h, var(--c)) 40%, rgba(160, 255, 232, 0.2));
+  touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  transition: background 0.45s ease, border-color 0.45s ease;
+}
+.pg-bigblob { position: relative; flex: none; display: grid; place-items: center; width: min(24em, calc(100% - 10.4em)); aspect-ratio: 1; }
+.pg-bigblob .pg-hero { width: 86%; height: 86%; font-size: 2.3em; transition: background 0.45s ease, border-color 0.45s ease; }
+.pg-bigblob .pg-hero-body { transition: opacity 0.3s ease; }
+.pg-bigblob.swap .pg-hero-body { animation: lob-rise 0.5s var(--spring); }
+.pg-bigblob.hop .pg-hero-body { animation: lob-bump 0.5s var(--spring); }
+.pg-gl { position: absolute; left: -8%; top: -8%; width: 116%; height: 116%; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+.pg-pick.gl .pg-gl.on { opacity: 1; }
+.pg-pick.gl .pg-hero-body { opacity: 0; }
+.pg-arrow {
+  position: relative; z-index: 3; flex: none; display: grid; place-items: center; width: 4.6em; height: 4.6em; border-radius: 50%; color: #fff;
+  background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.3), rgba(60, 170, 160, 0.34) 52%, rgba(14, 40, 56, 0.6));
+  border: 1.5px solid rgba(170, 255, 232, 0.5);
+  box-shadow: 0 0.4em 1.2em rgba(10, 2, 24, 0.45), inset 0 -0.4em 0.9em rgba(122, 255, 216, 0.2);
+  transition: transform 0.3s var(--spring), border-color 0.2s;
+}
+.pg-arrow:active { transform: scale(0.88); }
+.pg-dots { position: absolute; left: 50%; bottom: 0.3em; z-index: 4; display: flex; align-items: center; transform: translateX(-50%); }
+.pg-dot { position: relative; display: grid; place-items: center; width: 2.6em; height: 3em; padding: 0; }
+.pg-dot i { display: block; width: 0.9em; height: 0.9em; border-radius: 999px; background: color-mix(in srgb, var(--t) 40%, rgba(214, 255, 244, 0.5)); border: 1px solid rgba(20, 4, 34, 0.55); transition: width 0.35s var(--spring), background 0.25s ease, box-shadow 0.25s ease; }
+.pg-dot.on i { width: 2.2em; background: var(--t); box-shadow: 0 0 0.9em var(--t), 0 0 0.3em var(--t); }
+.pg-pickname { display: flex; flex-direction: column; align-items: center; gap: 0.4em; padding: 0.4em 1em 0.2em; text-align: center; }
+.pg-pickname b { max-width: 100%; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 3em; line-height: 1; color: color-mix(in srgb, var(--h, var(--c)) 22%, #fff); text-shadow: 0 2px 6px rgba(20, 4, 34, 0.75), 0 0 0.6em color-mix(in srgb, var(--h, var(--c)) 40%, transparent); overflow-wrap: anywhere; }
+.pg-pickname.swap { animation: lob-slide 0.5s var(--spring); }
+.pg-pick .pg-pill.tip { --c: var(--h); }
+.pg-hero { display: grid; place-items: center; width: 7.6em; height: 7.6em; border-radius: 50%; background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--h, var(--c)) 34%, rgba(255, 255, 255, 0.12)), color-mix(in srgb, var(--h, var(--c)) 12%, rgba(30, 8, 50, 0.92)) 70%); border: 1.5px solid color-mix(in srgb, var(--h, var(--c)) 55%, transparent); }
+.pg-hero-body { display: flex; align-items: center; justify-content: center; gap: 0.3em; padding-bottom: 0.4em; width: calc(4.2em * var(--bw, 1)); height: calc(3.9em * var(--bh, 1)); border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%; background: radial-gradient(circle at 36% 28%, color-mix(in srgb, var(--h, var(--c)) 45%, #fff), var(--h, var(--c)) 42%, var(--hd, #2a0c38)); box-shadow: inset 0 -0.4em 0.8em color-mix(in srgb, var(--hd, #2a0c38) 70%, transparent), 0 0 1em color-mix(in srgb, var(--hh, #fff) 40%, transparent); }
+.pg-hero-body i { width: calc(0.9em * var(--es, 1)); height: calc(0.9em * var(--es, 1)); border-radius: 50%; background: radial-gradient(circle at 50% 55%, #1a0628 0 36%, #fff 38%); }
+.pg-role { font-size: 1.4em; font-weight: 600; line-height: 1.2; opacity: 0.88; }
+.pg-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em; }
+
+/* ---- Blobs, right: the profile of the shown blob – its values as bars (they grow and shrink on a change) and what is special about it */
+.pg-prof {
+  position: relative; display: flex; flex-direction: column; gap: 1.1em; padding: 1.2em 1.2em 1.4em; border-radius: 2.4em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--h, var(--c)) 14%, rgba(42, 20, 78, 0.7)), rgba(22, 8, 46, 0.82));
+  border: 1.5px solid color-mix(in srgb, var(--h, var(--c)) 60%, rgba(160, 255, 232, 0.3));
+  box-shadow: 0 0 2.2em color-mix(in srgb, var(--h, var(--c)) 20%, transparent), 0 1em 2.4em rgba(14, 2, 24, 0.45);
+  transition: border-color 0.45s ease, box-shadow 0.45s ease;
+  animation: lob-pop 0.6s var(--spring) 0.3s backwards;
+}
+.pg-prof-head { display: flex; flex-direction: column; gap: 0.35em; padding: 0 0.4em; }
+.pg-prof-k { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.1em; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: color-mix(in srgb, var(--h, var(--c)) 50%, #fff); }
+.pg-prof-head h2 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 2.8em; line-height: 1; color: color-mix(in srgb, var(--h, var(--c)) 22%, #fff); text-shadow: 0 2px 6px rgba(20, 4, 34, 0.75); overflow-wrap: anywhere; }
+.pg-prof-head p { font-size: 1.3em; font-weight: 500; line-height: 1.35; opacity: 0.9; }
+.pg-prof.swap .pg-prof-head, .pg-prof.swap .pg-traits { animation: lob-slide 0.45s var(--spring); }
+.pg-prof-sec { display: flex; flex-direction: column; gap: 0.6em; }
+.pg-prof-sec h3 { padding: 0 0.4em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.15em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--h, var(--c)) 50%, #fff); }
+.pg-stats { display: flex; flex-direction: column; gap: 0.45em; padding: 0.8em 1em; border-radius: 1.4em; background: rgba(8, 2, 20, 0.4); }
+.pg-stats li { display: grid; grid-template-columns: 4.4em minmax(0, 1fr) 4.4em; align-items: center; gap: 0.7em; font-size: 1.3em; text-align: left; }
+.pg-stats abbr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; text-decoration: none; color: color-mix(in srgb, var(--h, var(--c)) 35%, #dffff6); }
+.pg-stats b { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pg-meter { position: relative; height: 0.7em; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.1); }
+.pg-meter i { position: absolute; inset: 0; border-radius: inherit; transform-origin: left center; transform: scaleX(var(--k, 0)); background: linear-gradient(90deg, var(--hd, #2a0c38), var(--h, var(--c))); transition: transform 0.55s var(--spring); }
+.pg-traits { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6em; }
+.pg-trait { min-width: 0; display: flex; flex-direction: column; gap: 0.3em; padding: 0.8em 1em 0.9em; border-radius: 1.4em; background: rgba(8, 2, 20, 0.4); border: 1px solid color-mix(in srgb, var(--h, var(--c)) 30%, transparent); }
+.pg-trait.sp { border-color: color-mix(in srgb, var(--h, var(--c)) 60%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--h, var(--c)) 12%, rgba(8, 2, 20, 0.4)), rgba(8, 2, 20, 0.4)); }
+.pg-trait.ps { border-style: dashed; }
+.pg-trait-k { font-size: 1.05em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.72; }
+.pg-trait-n { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em 0.6em; }
+.pg-trait-n b { font-size: 1.6em; font-weight: 700; line-height: 1.15; color: color-mix(in srgb, var(--h, var(--c)) 22%, #fff); overflow-wrap: anywhere; }
+.pg-range { padding: 0.1em 0.7em 0.15em; border-radius: 999px; font-style: normal; font-size: 1.1em; font-weight: 700; color: color-mix(in srgb, var(--h, var(--c)) 40%, #fff); background: color-mix(in srgb, var(--h, var(--c)) 18%, rgba(24, 6, 42, 0.7)); border: 1px solid color-mix(in srgb, var(--h, var(--c)) 60%, transparent); }
+.pg-trait-l { font-size: 1.25em; line-height: 1.35; opacity: 0.92; }
+.pg-trait-c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.1em; font-weight: 600; color: color-mix(in srgb, var(--h, var(--c)) 45%, #dffff6); }
 
 /* ---- UMA-Dex: phone: a card per beetle (picture and name on top, four small boxes below); wide: one row each under the column heads */
 .pg-uma { display: flex; flex-direction: column; gap: 0.9em; }
@@ -186,6 +266,16 @@
 .pg-cell small { font-size: 1.05em; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; }
 .pg-cell b { font-size: 1.5em; font-weight: 700; line-height: 1.15; }
 .pg-chip { align-self: flex-start; padding: 0.05em 0.7em 0.12em; border-radius: 999px; color: color-mix(in srgb, var(--p) 40%, #fff); background: color-mix(in srgb, var(--p) 22%, rgba(24, 6, 42, 0.6)); border: 1px solid color-mix(in srgb, var(--p) 70%, transparent); }
+/* the hidden aliens under the six: the free places of Lowkey's name list as "???" (no name, no character); phone 4 per row, wide 8 */
+.pg-uma-more { display: flex; flex-direction: column; gap: 0.8em; margin-top: 1.2em; padding: 1em 0.9em 1.1em; border-radius: 2em; background: rgba(8, 2, 20, 0.3); border: 1.5px dashed color-mix(in srgb, var(--c) 40%, transparent); }
+.pg-uma-mtitle { display: flex; flex-direction: column; gap: 0.15em; padding: 0 0.3em; }
+.pg-uma-mtitle b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.8em; line-height: 1.1; color: color-mix(in srgb, var(--c) 30%, #fff); }
+.pg-uma-mtitle small { font-size: 1.2em; font-weight: 600; opacity: 0.78; }
+.pg-unknowns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6em; }
+.pg-unknown { display: flex; flex-direction: column; align-items: center; gap: 0.2em; min-width: 0; padding: 0.5em 0.2em 0.45em; border-radius: 1.3em; color: color-mix(in srgb, var(--c) 70%, #fff); background: rgba(8, 2, 20, 0.4); border: 1px solid color-mix(in srgb, var(--c) 28%, transparent); }
+.pg-qsil { display: block; width: 4.4em; height: 4.4em; }
+.pg-qsil svg { display: block; width: 100%; height: 100%; }
+.pg-unknown b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.3em; letter-spacing: 0.08em; opacity: 0.8; }
 
 /* ---- Freunde and Rangliste: rows */
 .pg-people, .pg-ranks { display: flex; flex-direction: column; gap: 0.8em; }
@@ -196,15 +286,6 @@
 .pg-rank.place2 .pg-place { color: #26303a; background: radial-gradient(circle at 35% 28%, #f4fbff, #a8b8c8 72%); border-color: #e0f0ff; }
 .pg-rank.place3 .pg-place { color: #3a1a00; background: radial-gradient(circle at 35% 28%, #ffd8b0, #c8803a 72%); border-color: #ffc890; }
 .pg-rank.own { border-color: color-mix(in srgb, var(--c) 80%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, rgba(8, 2, 20, 0.4)), rgba(8, 2, 20, 0.34)); box-shadow: 0 0 1.2em color-mix(in srgb, var(--c) 24%, transparent); }
-
-/* ---- Erfolge: locked badges */
-.pg-badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9em; }
-.pg-badge { display: flex; flex-direction: column; align-items: center; gap: 0.5em; padding: 1em 0.7em 1.1em; border-radius: 2em; text-align: center; background: rgba(8, 2, 20, 0.34); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); }
-.pg-medal2 { position: relative; display: grid; place-items: center; width: 6.8em; height: 6.8em; border-radius: 50%; background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.2), rgba(34, 10, 56, 0.9) 72%); border: 1.5px dashed color-mix(in srgb, var(--c) 55%, transparent); }
-.pg-badge-ico { display: grid; place-items: center; width: 4.4em; height: 4.4em; filter: grayscale(1) brightness(0.8); opacity: 0.8; }
-.pg-badge-ico .ico { width: 100%; height: 100%; }
-.pg-badge b { font-size: 1.5em; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
-.pg-badge small { font-size: 1.15em; font-weight: 500; line-height: 1.25; opacity: 0.78; }
 
 /* ---- Talentbaum: round knots on a picture of fixed shape, the lines underneath */
 .pg-tree { position: relative; width: 100%; aspect-ratio: 1 / 1.05; }
@@ -219,17 +300,6 @@
 .pg-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6em 1.2em; }
 .pg-legend li { display: inline-flex; align-items: center; gap: 0.5em; font-size: 1.35em; font-weight: 700; color: color-mix(in srgb, var(--b) 40%, #fff); }
 .pg-legend i { width: 0.8em; height: 0.8em; border-radius: 50%; background: var(--b); box-shadow: 0 0 0.6em var(--b); }
-
-/* ---- Punkte-Shop: example values, greyed out */
-.pg-items { display: flex; flex-direction: column; gap: 0.8em; }
-.pg-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ico who price" "ico who pill"; align-items: center; gap: 0.3em 1em; padding: 0.8em 1em 0.8em 0.8em; border-radius: 2em; background: rgba(8, 2, 20, 0.34); border: 1px solid color-mix(in srgb, var(--b) 40%, transparent); }
-.pg-item .pg-ico { grid-area: ico; display: grid; place-items: center; width: 4.8em; height: 4.8em; border-radius: 50%; background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--b) 40%, rgba(255, 255, 255, 0.2)), rgba(34, 10, 56, 0.9) 72%); border: 1.5px solid color-mix(in srgb, var(--b) 55%, transparent); }
-.pg-item .pg-ico .ico { width: 3.2em; height: 3.2em; filter: grayscale(0.6); }
-.pg-item .pg-who { grid-area: who; }
-.pg-item .pg-price { grid-area: price; justify-self: end; }
-.pg-item .pg-pill { grid-area: pill; justify-self: end; font-size: 1em; }
-.pg-pips { display: flex; gap: 0.4em; margin-top: 0.2em; }
-.pg-pips i { width: 1em; height: 1em; border-radius: 0.3em; transform: rotate(45deg); background: rgba(255, 255, 255, 0.12); border: 1px solid color-mix(in srgb, var(--b) 55%, transparent); }
 
 /* ---- Skin-Shop: look cards */
 .pg-skins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9em; }
@@ -255,8 +325,20 @@
   .pg-symbol img { width: 7.4em; height: 7.4em; }
   .pg-title h1 { font-size: 3.4em; }
   .pg-title p { font-size: 1.5em; }
-  .pg-blobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .pg-badges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Blobs: chooser and profile side by side, nearly the same width; the head stays a compact row; attack and special next to each other */
+  .pg-eigen .pg-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  /* the chooser card is tall: it scrolls with the page (a sticky card taller than a short screen would hide its foot) */
+  .pg-eigen .pg-card { position: relative; top: auto; }
+  .pg-eigen .pg-head { flex-direction: row; align-items: center; }
+  .pg-eigen .pg-symbol { width: 6em; height: 6em; }
+  .pg-eigen .pg-symbol .ico { width: 4em; height: 4em; }
+  .pg-eigen .pg-symbol img { width: 4.6em; height: 4.6em; }
+  .pg-eigen .pg-title h1 { font-size: 2.8em; }
+  .pg-pickstage { min-height: 30em; }
+  .pg-bigblob { width: min(27em, calc(100% - 11em)); }
+  .pg-prof { border-radius: 3em; padding: 1.4em 1.6em 1.6em; }
+  .pg-traits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-trait.ps { grid-column: 1 / -1; }
   .pg-skins { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pg-tree { aspect-ratio: 16 / 9; max-width: 56em; margin: 0 auto; }
   .pg-uma { gap: 0.7em; }
@@ -268,7 +350,8 @@
   .pg-cell { padding: 0; background: none; border-radius: 0; }
   .pg-cell small { display: none; }
   .pg-cell b { font-size: 1.5em; }
-  .pg-people, .pg-ranks, .pg-items { gap: 0.9em; }
+  .pg-unknowns { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .pg-people, .pg-ranks { gap: 0.9em; }
 }
 /* a mouse: the Esc key is a way back, and the chat button waits in the bottom right corner, so the page leaves room for it */
 @media (hover: hover) and (pointer: fine) { .pg-key { display: inline-block; } }
@@ -279,6 +362,8 @@
 @media (min-width: 880px) and (min-height: 560px) and (pointer: fine) { .pg-top { padding-right: calc(env(safe-area-inset-right, 0px) + 2em); } }
 @media (hover: hover) and (pointer: fine) {
   .pg-back:hover, .pg-down:hover { transform: translateY(-0.12em); border-color: color-mix(in srgb, var(--t) 100%, #fff 30%); }
+  .pg-arrow:hover { transform: scale(1.08); border-color: rgba(190, 255, 238, 0.85); }
+  .pg-dot:hover i { background: var(--t); box-shadow: 0 0 0.8em var(--t); }
 }
 
 /* ---- the way out: the page fades away; the lobby comes up under it in its quick build-up */

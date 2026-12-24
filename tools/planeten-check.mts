@@ -1,5 +1,5 @@
 /** The planets of the start lobby without a browser or a graphics chip (what can be checked without seeing it):
- *  - the data: five planets, each with its own surface, colours, ring and moons that make sense
+ *  - the data: 15 planets, five original surfaces and ten loans, colours, ring and moons that make sense
  *  - the shaders: every program the scene uses goes through the Khronos reference compiler (when `glslangValidator` is installed), every uniform
  *    a program declares is given a value, the number of programs is what the compile list promises
  *  - the scene: it builds and frees everything in Node; at rest one planet is drawn, in flight two; counts of draw calls and triangles; the carousel
@@ -38,9 +38,39 @@ const finite = (n: number) => Number.isFinite(n);
 
 // ================================================================ the data
 const kinds = PLANETS.map((p) => p.world.kind);
-ok(PLANETS.length >= 5 && new Set(kinds).size === PLANETS.length && kinds.every((k) => k in KIND_ID), `${PLANETS.length} Planeten, jeder mit eigener Oberfläche: ${kinds.join(', ')}`);
+const originals = ['moosmond', 'zuckerfrost', 'glutklumpen', 'kristallgarten', 'sturmriese'];
+const surfaces = ['moos', 'eis', 'lava', 'kristall', 'gas'];
+const loans = [
+  ['ewigschein', 'Ewigschein', 'Ewiger Tag und ewige Nacht', 'eis'],
+  ['eisvii', 'Eis-VII-Mond', 'Hochdruckeis unter ewiger Kruste', 'eis'],
+  ['quasarnarbe', 'Quasarnarbe', 'Glühende Narbe im Sternenstaub', 'lava'],
+  ['pulsartakt', 'Pulsartakt', 'Im Takt des Pulsars', 'kristall'],
+  ['eisenregen', 'Eisenregen', 'Eisendampf und Metallsturm', 'lava'],
+  ['glaswind', 'Glaswind', 'Seitenwind aus scharfen Splittern', 'gas'],
+  ['methanmond', 'Methanmond', 'Methanseen und Regen aus Gas', 'moos'],
+  ['diamantschauer', 'Diamantschauer', 'Diamanten tief im Inneren', 'kristall'],
+  ['eisfontaenen', 'Eisfontänen', 'Geysire aus Wasserdampf und Eis', 'eis'],
+  ['sturmzonen', 'Sturmzonen', 'Wandernde Stürme über Morgen und Abend', 'gas'],
+] as const;
+ok(PLANETS.length === 15 && originals.every((id, i) => PLANETS[i].id === id && PLANETS[i].nr === i + 1 && kinds[i] === surfaces[i])
+  && kinds.every((k) => surfaces.includes(k) && Object.hasOwn(KIND_ID, k)) && loans.every(([, , , kind], i) => kinds[i + 5] === kind),
+  `15 Planeten: 5 alte mit eigener Oberfläche (${kinds.slice(0, 5).join(', ')}), 10 neue mit geliehener Oberfläche (${kinds.slice(5).join(', ')})`);
+for (const [i, [id, name, sub, kind]] of loans.entries()) {
+  const p = PLANETS[i + 5];
+  ok(p?.id === id && p.nr === i + 6 && p.name === name && p.sub === sub && p.world.kind === kind && p.open === false,
+    `Planet ${i + 6}: ${id}, Name, Unterzeile, Oberfläche und Sperre`);
+}
+ok(PLANETS.every(({ look: l }) => [l.light, l.mid, l.dark, l.patch, l.crater, l.rim, l.spot, l.glow].every((c) => HEX.test(c))
+  && (l.ring === null || HEX.test(l.ring))), 'CSS-Planet: alle Farben gültig');
+ok(PLANETS.every(({ world: w }) => [w.airK, w.lean, w.roll, w.spin, w.yaw].every(finite) && w.airK > 0
+  && (w.cloud === null || finite(w.cloud.speed)) && w.moons.every((m) => [m.phase, m.speed, m.tilt].every(finite))
+  && (!(w.kind === 'moos' || w.kind === 'gas') || (w.spot && finite(w.spot.lon) && finite(w.spot.lat)))),
+  'Lufthülle, Drehung, Wolken- und Mondbewegung gültig, Teich oder Sturm bei Moos und Gas');
 ok(PLANETS.every((p) => p.world.tones.length === 6 && p.world.tones.every((c) => HEX.test(c)) && p.world.extra.length === 2 && p.world.extra.every((c) => HEX.test(c)) && HEX.test(p.world.air)), 'jeder Planet: sechs Farben, zwei Zusatzfarben, Farbe der Lufthülle');
-ok(new Set(PLANETS.map((p) => p.world.seed)).size === PLANETS.length, 'jeder Planet hat seine eigene Zufallszahl (kein Zwilling)');
+for (const key of ['world', 'look'] as const) {
+  const seeds = PLANETS.map((p) => p[key].seed);
+  ok(seeds.every(finite) && new Set(seeds).size === PLANETS.length, `${key}: jeder Planet hat seine eigene Zufallszahl`);
+}
 ok(PLANETS.every((p) => p.world.ring === null || (p.world.ring.inner > 1.1 && p.world.ring.outer > p.world.ring.inner + 0.25 && HEX.test(p.world.ring.a) && HEX.test(p.world.ring.b))), 'Ringe: innen außerhalb der Kugel, Breite sichtbar, Farben gültig');
 ok(PLANETS.every((p) => p.world.moons.every((m) => m.orbit > m.size + 1.05 && m.size > 0.05 && m.size < 0.45 && m.tones.length === 3 && m.tones.every((c) => HEX.test(c)))), 'Monde: Bahn weit genug von der Kugel, vernünftige Größe, drei Farben');
 ok(PLANETS.every((p) => p.world.cloud === null || (p.world.cloud.cover > 0 && p.world.cloud.cover < 1 && p.world.cloud.alpha > 0 && p.world.cloud.alpha <= 1 && HEX.test(p.world.cloud.color))), 'Wolken: Anteil und Deckkraft zwischen 0 und 1');
@@ -63,7 +93,7 @@ const key = (m: THREE.ShaderMaterial) => `${m.vertexShader.length}:${m.fragmentS
 const programs = new Map<string, THREE.ShaderMaterial>();
 for (const m of mats) programs.set(key(m), m);
 const kindsOnBodies = new Set(PLANETS.flatMap((p) => [p.world.kind, ...p.world.moons.map((m) => m.kind)]));
-ok(programs.size === kindsOnBodies.size + 3, `${programs.size} Programme in der Szene: eine Oberfläche je Art (${[...kindsOnBodies].join(', ')}), Wolken, Halo, Ring`);
+ok(programs.size === kindsOnBodies.size + 5, `${programs.size} Programme in der Szene: eine Oberfläche je Art (${[...kindsOnBodies].join(', ')}), Wolken, Halo, Ring, Miniaturen, Atmosphären-Saum`);
 ok(mats.length > programs.size * 2, `${mats.length} Materialien teilen sich ${programs.size} Programme (jedes Programm wird nur einmal gebaut)`);
 
 const declared = (src: string) => [...src.replace(/\/\/.*$/gm, '').matchAll(/^\s*uniform\s+(?:highp\s+|mediump\s+|lowp\s+)?\w+\s+([^;]+);/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim().replace(/\[.*$/, '')));
@@ -123,10 +153,11 @@ sim(2.5);
 ok(!stage.moving && visible().filter(Boolean).length === 1 && visible()[1] && stage.index === 1, 'nach dem Flug steht der neue Planet still; der alte ist nicht mehr da');
 ok(Math.abs(stage.offset) < 0.003, 'die Feder setzt auf dem Platz des neuen Planeten ab');
 stage.select(0); sim(2.5);
-stage.select(4); sim(0.1);
-ok(stage.index === 4 && stage.offset > 0 && stage.offset <= 1.0001, 'von Planet 1 zum letzten: der Flug geht den kurzen Weg rückwärts (einen Platz, kein Flug über alle Planeten)');
+const last = PLANETS.length - 1;
+stage.select(last); sim(0.1);
+ok(stage.index === last && stage.offset > 0 && stage.offset <= 1.0001, 'von Planet 1 zum letzten: der Flug geht den kurzen Weg rückwärts (einen Platz, kein Flug über alle Planeten)');
 sim(2.5);
-ok(stage.index === 4 && Math.abs(stage.offset) < 0.003, 'Planet 5 steht (Karussell läuft rund)');
+ok(stage.index === last && Math.abs(stage.offset) < 0.003, `Planet ${last + 1} steht (Karussell läuft rund)`);
 stage.select(0); sim(2.5);
 ok(stage.index === 0 && Math.abs(stage.offset) < 0.003, 'zurück bei Planet 1 (wieder über den Rand)');
 
@@ -204,30 +235,48 @@ for (const [name, w, h] of VIEWS) {
   for (let i = 0; i < PLANETS.length; i++) {
     stage.select(i, true);
     sim(1.2);
-    const b = stage.bodies[i];
-    const pts: THREE.Vector3[] = [];
-    const R = b.def.world.ring;
-    if (R) for (let t = 0; t < 48; t++) pts.push(b.ring!.localToWorld(new THREE.Vector3(Math.cos((t / 48) * Math.PI * 2) * R.outer, Math.sin((t / 48) * Math.PI * 2) * R.outer, 0)));
-    for (const m of b.moons) {
-      const c = m.mesh.getWorldPosition(new THREE.Vector3());
-      const rr = m.def.size * b.root.scale.x;
-      pts.push(c.clone().add(new THREE.Vector3(rr, 0, 0)), c.clone().add(new THREE.Vector3(-rr, 0, 0)), c.clone().add(new THREE.Vector3(0, rr, 0)), c.clone().add(new THREE.Vector3(0, -rr, 0)));
+    const checkFit = () => {
+      const b = stage.bodies[i];
+      const pts: THREE.Vector3[] = [];
+      const R = b.def.world.ring;
+      if (R) for (let t = 0; t < 48; t++) pts.push(b.ring!.localToWorld(new THREE.Vector3(Math.cos((t / 48) * Math.PI * 2) * R.outer, Math.sin((t / 48) * Math.PI * 2) * R.outer, 0)));
+      for (const m of b.moons) {
+        const c = m.mesh.getWorldPosition(new THREE.Vector3());
+        const rr = m.def.size * b.root.scale.x * 1.62;
+        pts.push(c.clone().add(new THREE.Vector3(rr, 0, 0)), c.clone().add(new THREE.Vector3(-rr, 0, 0)), c.clone().add(new THREE.Vector3(0, rr, 0)), c.clone().add(new THREE.Vector3(0, -rr, 0)));
+      }
+      const c0 = b.root.getWorldPosition(new THREE.Vector3());
+      const rx = b.root.scale.x * 1.62, ry = rx; // the ball and its glow, sideways and up/down
+      pts.push(c0.clone().add(new THREE.Vector3(rx, 0, 0)), c0.clone().add(new THREE.Vector3(-rx, 0, 0)), c0.clone().add(new THREE.Vector3(0, ry, 0)), c0.clone().add(new THREE.Vector3(0, -ry, 0)));
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const p of pts) {
+        const q = p.clone().project(stage.camera);
+        const sx = ((q.x + 1) / 2) * w, sy = ((1 - q.y) / 2) * h;
+        x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+      }
+      const inside = x0 >= -1 && x1 <= w + 1 && y0 >= -1 && y1 <= h + 1;
+      const inBand = y0 >= v.y0 && y1 <= v.y1 && x0 >= v.x0 - w * 0.12 && x1 <= v.x1 + w * 0.12;
+      if (!inside || !inBand) { fits = false; lines.push(`${name} ${w}×${h} Planet ${i + 1}: x ${x0.toFixed(0)}–${x1.toFixed(0)}, y ${y0.toFixed(0)}–${y1.toFixed(0)}`); }
+    };
+    checkFit();
+    // Align both extremes of the bob with a double tap near the peak of the hop.
+    const time = stage.shared.uTime.value;
+    stage.poke(); stage.poke(); sim(0.1);
+    for (const phase of [Math.PI / 2, 3 * Math.PI / 2]) {
+      stage.shared.uTime.value = (phase + 8 * Math.PI - i * 1.7) / 0.8;
+      for (const dy of [0, -1, 1]) {
+        stage.dragBy(0, dy);
+        stage.update(0);
+        checkFit();
+      }
     }
-    const c0 = b.root.getWorldPosition(new THREE.Vector3());
-    const rx = b.root.scale.x * 1.22, ry = b.root.scale.x * 1.45; // the ball and its glow, sideways and up/down
-    pts.push(c0.clone().add(new THREE.Vector3(rx, 0, 0)), c0.clone().add(new THREE.Vector3(-rx, 0, 0)), c0.clone().add(new THREE.Vector3(0, ry, 0)), c0.clone().add(new THREE.Vector3(0, -ry, 0)));
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-    for (const p of pts) {
-      const q = p.clone().project(stage.camera);
-      const sx = ((q.x + 1) / 2) * w, sy = ((1 - q.y) / 2) * h;
-      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
-    }
-    const inside = x0 >= -1 && x1 <= w + 1 && y0 >= -1 && y1 <= h + 1;
-    const inBand = x0 >= v.x0 - w * 0.12 && x1 <= v.x1 + w * 0.12;
-    if (!inside || !inBand) { fits = false; lines.push(`${name} ${w}×${h} Planet ${i + 1}: x ${x0.toFixed(0)}–${x1.toFixed(0)}, y ${y0.toFixed(0)}–${y1.toFixed(0)}`); }
+    stage.dragBy(0, 0);
+    stage.endDrag(0);
+    stage.shared.uTime.value = time;
+    sim(3);
   }
 }
-ok(fits, `Passform: Planet, Ring und Monde bleiben bei ${VIEWS.length} Bühnengrößen (${VIEWS.map((v) => `${v[1]}×${v[2]}`).join(', ')}) im Bild und im freien Streifen` + (lines.length ? ` – ${lines.slice(0, 6).join('; ')}` : ''));
+ok(fits, `Passform: ${PLANETS.length} Planeten mit Leuchten, Ring und Monden bleiben auch beim Schweben und Hüpfen bei ${VIEWS.length} Bühnengrößen (${VIEWS.map((v) => `${v[1]}×${v[2]}`).join(', ')}) im Bild und im freien Streifen` + (lines.length ? ` – ${lines.slice(0, 6).join('; ')}` : ''));
 stage.setView(band(337, 250));
 ok(stage.pixelsPerRadius > 40 && stage.pixelsPerRadius < 130, `auf dem Handy ist ein Planetenradius ${stage.pixelsPerRadius.toFixed(0)} Pixel groß`);
 stage.setView(band(10, 10));
@@ -281,7 +330,7 @@ ok(stage.scene.children.length === 0 && stage.bodies.length === 0, '… und die 
   const open = PLANETS.map((_, i) => look(i, true));
   const shut = PLANETS.map((_, i) => look(i, false));
   const names = PLANETS.map((p) => p.name);
-  ok([...open, ...shut].every((l) => l.bad === 0 && l.hi <= 1.0001), `Shader laufen (Software-Vorschau, ${((Date.now() - t0) / 1000).toFixed(1)} s): in allen 10 Bildern (5 Planeten, offen und gesperrt) keine ungültige Zahl, kein Wert über 1`);
+  ok([...open, ...shut].every((l) => l.bad === 0 && l.hi <= 1.0001), `Shader laufen (Software-Vorschau, ${((Date.now() - t0) / 1000).toFixed(1)} s): in allen ${open.length + shut.length} Bildern (${PLANETS.length} Planeten, offen und gesperrt) keine ungültige Zahl, kein Wert über 1`);
   ok([...open, ...shut].every((l) => l.cover > 0.06 && l.cover < 0.5), `der Planet ist in jedem Bild da und füllt es nicht aus (${Math.round(Math.min(...open.map((l) => l.cover)) * 100)}–${Math.round(Math.max(...open.map((l) => l.cover)) * 100)} % der Fläche)`);
   ok(open[0].g > open[0].r + 0.05 && open[0].g > open[0].b + 0.05 && open[0].sat > 0.3, `Planet 1 ist moosgrün: mittlere Farbe (${[open[0].r, open[0].g, open[0].b].map((v) => v.toFixed(2)).join(', ')}), Sättigung ${open[0].sat.toFixed(2)}`);
   ok(open.every((l) => l.sat > 0.25 && l.lum > 0.12 && l.lum < 0.85), `offene Farben: jeder Planet bunt (Sättigung ${open.map((l) => l.sat.toFixed(2)).join(' / ')}) und weder schwarz noch weiß (Helligkeit ${open.map((l) => l.lum.toFixed(2)).join(' / ')})`);

@@ -3,3 +3,11 @@ dist/
 .env*
 .dev.vars
 *.zip
+*.log
+tools/.roh/
+.wrangler/
+docs/ansehen/
+docs/sicherung/
+.tmp/
+.notedrill/
+.treechat/

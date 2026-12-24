@@ -16,9 +16,32 @@
   .lobby .lob-stamp { opacity: 0.82; }
   #hud .corner, #hud .build { left: calc(env(safe-area-inset-left, 0px) + 10px); }
   #hud .area, #hud .damage { right: calc(env(safe-area-inset-right, 0px) + 10px); }
-  #hud .damage { top: max(30%, calc(var(--safe-t) + 188px)); }
+  #hud .stats, #hud .area, #hud .damage, #hud .speed, #hud .act em {
+    text-shadow: 0 1px 2px #180421, 0 0 4px #180421;
+  }
+  #hud .stats { font-size: 12px; padding-inline: 5px; }
+  #hud .stats div { line-height: 16px; gap: 3px; }
+  #hud .stats .ico { width: 13px; height: 13px; }
+  #hud .stats dt { opacity: 1; }
+  #hud .speed, #hud .speed output { font-size: 12px; }
+  #hud .tag b { font-size: 11px; line-height: 15px; }
+  #hud .act em { font-size: 14px; }
+  #hud .track { box-shadow: 0 0 0 1px var(--line); }
+  #hud .damage { top: max(30%, calc(var(--safe-t) + 188px)); width: 104px; }
+  #hud .damage h4, #hud .drow, #hud .drow b { font-size: 12px; opacity: 1; }
+  #hud .drow { line-height: 17px; }
   #hud .speed input { height: 44px; }
   .sk-root.alienblob .sk-send { height: 44px; }
+}
+
+@media (max-width: 375px) {
+  #hud .stats { width: 138px; }
+  #hud .row { gap: 4px; }
+  #hud .speed { width: clamp(68px, calc(100vw - 271px), 96px); }
+  #hud .speed span { display: none; }
+}
+@media (max-width: 340px) {
+  #hud .speed { padding-inline: 5px; width: 56px; }
 }
 
 /* Landscape phone. One header row, a clear lane to launch, the nine destinations on either side. */

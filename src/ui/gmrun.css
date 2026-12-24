@@ -1,0 +1,30 @@
+.gm-run .grun-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 29em), 1fr));
+  align-items: start;
+  gap: 1.2em;
+}
+.grun-grid .gb-in { padding: 1.35em; overflow-wrap: anywhere; }
+.grun-grid h2 { font: 400 2em/1.1 "Lilita One", Fredoka, sans-serif; color: #aaffea; }
+.grun-grid section + section h2 { color: #ffe599; }
+.grun-grid h3 { display: flex; align-items: baseline; justify-content: space-between; font-size: 1.55em; }
+.grun-grid h3 small { font-weight: 500; color: #aaffea; }
+.grun-grid .rg-name, .grun-grid .gb-hint, .grun-grid .gb-switch small { font-size: 1.35em; }
+.grun-grid .gb-switch { border-top: 1px solid rgba(160,255,232,.16); border-radius: 0; padding-block: .85em; }
+.grun-wahl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6em;
+  border-radius: 1.4em;
+  padding: .65em .8em;
+  background: rgba(8,2,20,.36);
+}
+.grun-wahl b { flex: 1 1 10em; min-width: 0; font-size: 1.4em; }
+.grun-wahl .gb-seg { order: 1; flex-basis: 100%; }
+.grun-wahl .gb-opt { flex: 1; min-height: 44px; }
+
+/* Lange Wirkungstexte brauchen in der scrollbaren Liste ihre volle Zeilenhöhe. */
+.gm-run .al-ein { flex: none; }
+.gm-run .al-txt small { font-size: 1.35em; }

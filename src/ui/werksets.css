@@ -1,0 +1,38 @@
+/* Gespräch 5: the set bar of the alien workshop (src/ui/werksets.ts) – phone first: a row of cards to swipe sideways, big tap areas */
+.wsets { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wsets .why b { color: #ffd88a; font-weight: 700; }
+.ws-row { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 2px 2px 8px; margin: 0 -2px; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.ws-card { flex: 0 0 min(78%, 250px); scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--s) 45%, transparent); background: linear-gradient(170deg, color-mix(in srgb, var(--s) 26%, transparent), rgba(12, 2, 22, 0.42) 70%); transition: border-color 0.2s, box-shadow 0.2s; }
+.ws-card.on { border-color: var(--s); box-shadow: 0 0 0 2px color-mix(in srgb, var(--s) 55%, transparent), 0 0 16px color-mix(in srgb, var(--s) 40%, transparent); }
+.ws-main { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-height: 112px; padding: 6px 6px 4px; border-radius: 13px; text-align: left; background: none; border: 0; touch-action: manipulation; transition: scale 0.25s var(--spring), background 0.2s; }
+.ws-main:active { scale: 0.97; background: rgba(255, 255, 255, 0.08); }
+.ws-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.ws-top b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 19px; letter-spacing: 0.01em; color: color-mix(in srgb, var(--s) 45%, #fff); text-shadow: 0 1px 0 rgba(30, 6, 44, 0.6); }
+.ws-top em { font-style: normal; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 9px; background: rgba(12, 2, 22, 0.45); border: 1px solid var(--line); white-space: nowrap; }
+.ws-card.on .ws-top em { background: var(--s); color: #2a0c38; border-color: transparent; }
+.ws-dots { display: flex; gap: 3px; }
+.ws-dots svg { width: 22px; height: 22px; }
+.ws-main small { display: block; font-size: 11.5px; font-weight: 500; line-height: 1.28; opacity: 0.85; }
+.ws-main small.ws-parts { font-size: 10.5px; opacity: 0.62; }
+.ws-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ws-acts .mini { flex: 1 1 auto; min-height: 40px; }
+.ws-ask { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: rgba(40, 12, 60, 0.85); border: 1px solid #ffc062; }
+.ws-ask p { margin: 0; font-size: 12px; font-weight: 600; line-height: 1.3; }
+.mini.ws-yes { border-color: #7affd8; background: rgba(122, 255, 216, 0.16); }
+.mini.ws-danger { border-color: #ff7a8a; background: rgba(255, 90, 110, 0.18); }
+.ws-ren { display: flex; gap: 6px; align-items: stretch; }
+.ws-ren input, .ws-lab input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border-radius: 12px; font: inherit; font-size: 14px; color: #fff4f8; background: rgba(8, 2, 20, 0.55); border: 1px solid var(--line); }
+.ws-ren input:focus, .ws-lab input:focus { outline: 2px solid #ffc062; outline-offset: 1px; }
+.ws-save { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; padding: 8px 10px 10px; border-radius: 18px; border: 1px dashed var(--line); background: rgba(12, 2, 22, 0.28); }
+.ws-lab { flex: 1 1 200px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ws-lab span { font-size: 12px; font-weight: 600; opacity: 0.85; }
+.ws-lab input { width: 100%; }
+.ws-save .ws-savebtn { flex: 0 0 auto; min-height: 42px; margin: 0; }
+@media (min-width: 900px) and (min-height: 600px) {
+  .werk.detail > .wsets { grid-column: 1 / -1; }
+}
+
+/* the set mutant's name tag over its life bar (src/ui/hud.ts `label`): the set's colour instead of guardian gold-lilac */
+.tag.setmut .who { color: #fff; background: linear-gradient(90deg, color-mix(in srgb, var(--set) 88%, #000), color-mix(in srgb, var(--set) 55%, #2a0c38)); border-color: color-mix(in srgb, var(--set) 60%, #fff); box-shadow: 0 0 10px color-mix(in srgb, var(--set) 70%, transparent); }
+.tag.setmut b { background: color-mix(in srgb, var(--set) 70%, #1a0628); border-color: var(--set); }
+.tag.setmut i { background: linear-gradient(180deg, color-mix(in srgb, var(--set) 40%, #fff), var(--set)); }

@@ -2,6 +2,8 @@
    terminal line, mint light), pink as its accent. All sizes in em of the overlay's base size (about 9.5–11.5 px on a phone, 11–14.5 px on a desk),
    so a phone held upright (375 × 667: base 9.5 px, about 39 em wide) and a desk are the same layout at another scale.
    Every button is at least 3.4 em of its own 1.4 em text = 4.76 em of the base: 45 px at 9.5 px. Text fields use at least 16 px (no zoom on iOS).
+   Numbers are regler and "one of a list" is an Auswahlliste (src/ui/gmregler.ts + gmregler.css, in em of the same base size); this file only
+   places them (one column on a phone, the factors and slots two by two on a desk).
    Only the first build-up pops in (`.gb-col.first`, taken off after 1.2 s); the one loop (the ring round the point being placed) moves only
    transform and opacity. Checked by tools/gm-begegnungen-check.mts. */
 
@@ -85,7 +87,8 @@
 .gb-dot { width: 0.95em; height: 0.95em; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, 0.45); }
 .gb-dot.on { border: 1.5px solid #2a0c38; background: var(--m); box-shadow: 0 0 0.5em color-mix(in srgb, var(--m) 60%, transparent); }
 
-/* ---- controls: buttons, fields, steppers, the level choice, switches, check boxes */
+/* ---- controls: buttons, fields, switches, check boxes (the steppers and the segment choice below are no longer used on this page, but
+   the other game master pages build on them: gmseite.ts, gmboss.ts, gmkarte.ts, gmkampf.ts, gmcharakter.ts) */
 .gb-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4em; min-width: 0; min-height: 3.4em; padding: 0 1.1em; border-radius: 999px;
   font-size: 1.4em; font-weight: 600; line-height: 1.1; text-align: center; color: #fff;
@@ -125,10 +128,13 @@
 .gb-pm:disabled, .gb-x:disabled { opacity: 0.32; }
 .gb-x { color: #ffd0dc; border-color: rgba(255, 140, 170, 0.6); }
 .gb-val { min-width: 2.6em; text-align: center; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.7em; color: #fff; font-variant-numeric: tabular-nums; }
-.gb-weight { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 1em; }
-.gb-weight > span { flex: 1 0 100%; }
-.gb-chance { font-style: normal; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.5em; color: #9dffd8; }
-.gb-factors { display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5em, 1fr)); gap: 0.8em; }
+.gb-weight { min-width: 0; }
+.gb-chance { display: block; text-align: right; font-style: normal; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.5em; color: #9dffd8; }
+/* regler and lists: one under the other on a phone (each takes the whole width: 39 em at 375 px), two by two where there is room */
+.gb-factors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26em), 1fr)); gap: 1em 1.4em; }
+.gb-pick { gap: 0.3em; }
+.gb-al-add .al-knopf { border-style: dashed; background: rgba(122, 255, 216, 0.07); }
+.gb-al-add .al-knopf b { color: #bfffee; }
 
 .gb-seg { display: inline-flex; gap: 0.3em; padding: 0.3em; border-radius: 999px; background: rgba(8, 2, 20, 0.5); border: 1px solid rgba(160, 255, 232, 0.25); }
 .gb-opt { min-width: 3.4em; height: 3.4em; padding: 0 0.6em; border-radius: 999px; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.4em; color: #dffff6; transition: background 0.2s; }
@@ -162,45 +168,16 @@
 .gb-tags { display: flex; flex-wrap: wrap; gap: 0.3em; margin-top: 0.25em; }
 .gb-tag { padding: 0.15em 0.6em; border-radius: 999px; font-style: normal; font-size: 1.1em; font-weight: 600; background: color-mix(in srgb, var(--m) 28%, rgba(20, 4, 34, 0.7)); border: 1px solid color-mix(in srgb, var(--m) 80%, transparent); }
 
-/* ---- species, slots, mutations, variants */
-.gb-species { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 0.5em; }
-.gb-sp { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2em; min-width: 0; min-height: 7.4em; padding: 0.4em 0.3em; border-radius: 1.2em; color: #fff; background: rgba(8, 2, 20, 0.4); border: 1.5px solid color-mix(in srgb, var(--c) 35%, transparent); }
-.gb-sp .gb-face { width: 3.8em; height: 3.8em; }
-.gb-sp span { max-width: 100%; font-size: 1.15em; font-weight: 600; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
-.gb-sp.sel { background: color-mix(in srgb, var(--c) 26%, rgba(8, 2, 20, 0.5)); border-color: color-mix(in srgb, var(--c) 90%, #fff); box-shadow: 0 0 0.9em color-mix(in srgb, var(--c) 45%, transparent); }
-.gb-spbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.7em; min-height: 4.8em; padding: 0.3em 0.8em 0.3em 0.3em; border-radius: 999px; color: #fff; background: color-mix(in srgb, var(--c) 18%, rgba(20, 4, 34, 0.6)); border: 1.5px solid color-mix(in srgb, var(--c) 60%, transparent); }
-.gb-spbtn .gb-face { width: 4em; height: 4em; }
-.gb-spbtn b { flex: 1; min-width: 0; text-align: left; font-size: 1.45em; font-weight: 700; overflow-wrap: anywhere; }
-.gb-spbtn.sel > .gb-chev { transform: rotate(90deg); }
+/* ---- species in a group, enemies of an encounter, the six slots */
 .gb-chips { display: flex; flex-wrap: wrap; gap: 0.5em; }
 .gb-chip { display: inline-flex; align-items: center; gap: 0.45em; max-width: 100%; padding: 0.2em 0.2em 0.2em 0.3em; border-radius: 999px; background: color-mix(in srgb, var(--c) 22%, rgba(20, 4, 34, 0.7)); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); }
 .gb-chip .gb-face { width: 3.2em; height: 3.2em; }
 .gb-chip b { min-width: 0; font-size: 1.25em; font-weight: 700; overflow-wrap: anywhere; }
 .gb-enemy { --c: #7affd8; display: flex; flex-direction: column; gap: 0.7em; min-width: 0; padding: 0.7em; border-radius: 1.4em; background: rgba(8, 2, 20, 0.4); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
-.gb-enemy > .gb-row:first-child { flex-wrap: nowrap; align-items: center; }
+.gb-enemy-top { flex-wrap: nowrap; align-items: center; }
+.gb-enemy-top > .al { flex: 1 1 auto; }
 
-.gb-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr)); gap: 0.5em; }
-.gb-slot {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.1em; min-width: 0; min-height: 5em; padding: 0.45em 0.9em; border-radius: 1.2em; text-align: left; color: #fff;
-  background: rgba(8, 2, 20, 0.4); border: 1.5px dashed rgba(255, 255, 255, 0.35);
-}
-.gb-slot small { font-size: 1.1em; font-weight: 600; opacity: 0.72; }
-.gb-slot b { max-width: 100%; font-size: 1.35em; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.gb-slot.on { border-style: solid; border-color: color-mix(in srgb, var(--m) 75%, transparent); background: color-mix(in srgb, var(--m) 18%, rgba(8, 2, 20, 0.5)); }
-.gb-slot.open { box-shadow: 0 0 0 2px #7affd8; }
-.gb-mods { display: flex; flex-direction: column; gap: 0.5em; padding: 0.6em; border-radius: 1.4em; background: rgba(8, 2, 20, 0.55); border: 1px solid rgba(122, 255, 216, 0.4); }
-.gb-mod { display: flex; align-items: flex-start; gap: 0.8em; width: 100%; min-height: 4.8em; padding: 0.7em 0.9em 0.7em 0.7em; border-radius: 1.2em; text-align: left; color: #fff; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.16); }
-.gb-mod > span { min-width: 0; display: flex; flex-direction: column; gap: 0.2em; }
-.gb-mod b { font-size: 1.35em; font-weight: 700; line-height: 1.15; }
-.gb-mod small { font-size: 1.15em; font-weight: 500; line-height: 1.3; opacity: 0.85; }
-.gb-mod.sel { background: color-mix(in srgb, var(--m, #7affd8) 18%, rgba(8, 2, 20, 0.5)); border-color: color-mix(in srgb, var(--m, #7affd8) 85%, #fff); }
-.gb-swatch { flex: none; width: 1.9em; height: 1.9em; margin-top: 0.1em; border-radius: 50%; background: var(--m, transparent); border: 1.5px dashed rgba(255, 255, 255, 0.5); }
-.gb-mod[style] .gb-swatch { border: 1.5px solid #2a0c38; box-shadow: 0 0 0.5em color-mix(in srgb, var(--m) 55%, transparent); }
-.gb-variants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5em; }
-.gb-var { display: flex; align-items: center; gap: 0.6em; min-width: 0; min-height: 4.8em; padding: 0.4em 0.8em 0.4em 0.6em; border-radius: 1.2em; text-align: left; color: #fff; background: rgba(8, 2, 20, 0.4); border: 1.5px solid rgba(255, 255, 255, 0.2); }
-.gb-var .gb-swatch { margin: 0; border: 1.5px solid #2a0c38; background: linear-gradient(135deg, var(--a), var(--b)); }
-.gb-var b { min-width: 0; font-size: 1.35em; font-weight: 700; overflow-wrap: anywhere; }
-.gb-var.sel { border-color: color-mix(in srgb, var(--b) 85%, #fff); background: color-mix(in srgb, var(--a) 26%, rgba(8, 2, 20, 0.5)); box-shadow: 0 0 0.9em color-mix(in srgb, var(--a) 40%, transparent); }
+.gb-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26em), 1fr)); gap: 0.7em 1em; }
 
 /* ---- the map seen from above (world units: the level is 33 × 41) */
 .gb-place { display: flex; flex-direction: column; gap: 0.6em; min-width: 0; }
@@ -277,8 +254,14 @@
   .gb-legend { flex-direction: column; align-items: flex-start; }
 }
 @media (hover: hover) and (pointer: fine) {
-  .gb-btn:hover, .gb-pm:hover, .gb-x:hover, .gb-sp:hover, .gb-slot:hover, .gb-mod:hover, .gb-var:hover, .gb-check:hover, .gb-opt:hover { border-color: #dffff6; }
+  .gb-btn:hover, .gb-pm:hover, .gb-x:hover, .gb-check:hover, .gb-opt:hover { border-color: #dffff6; }
   .gb-head:hover .gb-htxt b, .gb-ihead:hover .gb-htxt b { text-decoration: underline; text-decoration-thickness: 0.06em; text-underline-offset: 0.18em; }
   .gb-tab:hover { background: rgba(255, 255, 255, 0.08); }
   .gb-tab.sel:hover { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 70%, #fff 10%), color-mix(in srgb, var(--c) 55%, #3a0c40)); }
 }
+
+/* Gespräch 5: the rare set mutant of an encounter – a soft frame in the colours of the sets, the list of sets as check rows */
+.gb-setm { border-radius: 1.2em; padding: 0.6em 0.7em 0.7em; background: linear-gradient(160deg, rgba(255, 90, 42, 0.08), rgba(176, 122, 255, 0.1) 60%, rgba(58, 216, 255, 0.08)); border: 1px dashed rgba(255, 216, 138, 0.4); }
+.gb-setlist { display: grid; grid-template-columns: 1fr; gap: 0.45em; }
+.gb-setlist .gb-mcheck b small { font-size: 0.8em; font-weight: 600; opacity: 0.7; }
+@media (min-width: 640px) { .gb-setlist { grid-template-columns: 1fr 1fr; } }

@@ -3,13 +3,17 @@
  *  Part 2, the HUD around it: the lobby opens as the title did, "Starten" starts the run, the sheets opened from the lobby (help, settings, the game
  *  master's area with the workshop) bring it back, and the sheets of the game itself still behave as before. The game master's way in is checked in
  *  depth in tools/gm-run.mts. */
-import { registerHooks } from 'node:module';
+import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import { FakeEl, FakeEvent, installDom } from './minidom.mts';
 
 // the CSS files are the browser's business: here they load as empty modules
 registerHooks({
   load(url, ctx, next) {
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+    // das geteilte spiel-kit (TypeScript in node_modules): Node entfernt dort die Typen nicht von selbst
+    if (url.includes('/node_modules/') && url.endsWith('.ts')) return { format: 'module', source: stripTypeScriptTypes(readFileSync(fileURLToPath(url), 'utf8')), shortCircuit: true };
     return next(url, ctx);
   },
 });
@@ -20,9 +24,10 @@ const dom = installDom({ fine: true, storage: true });
 const { clock } = dom;
 
 const { Lobby } = await import('../src/ui/lobby.ts');
-const { Hud } = await import('../src/ui/hud.ts');
+const { Hud, hudHtml } = await import('../src/ui/hud.ts');
 const { PLANETS, TERMINAL, TILES, START_STATE, CURRENCIES, canStart, planetTitle, unlockHint, stepsTo } = await import('../src/ui/lobbydata.ts');
 const { GM_HOLD_MS } = await import('../src/ui/lobby.ts');
+const D = await import('../src/game/dna.ts');
 /** the hash of the code is worked out off the main line (crypto.subtle): let it come back */
 const settleAsync = async (cond: () => boolean) => { for (let i = 0; i < 400 && !cond(); i++) await new Promise((r) => setImmediate(r)); return cond(); };
 // the first checks are about one planet (the arrows only answer); the others come back for the planet choice below
@@ -52,6 +57,20 @@ const mk = () => new Lobby({
 });
 const q = (root: FakeEl, sel: string) => { const e = root.querySelector(sel); if (!e) throw new Error(`nothing for ${sel}`); return e; };
 const tap = (root: FakeEl, sel: string) => q(root, sel).click();
+/** Starten → Stationsauswahl → Weiter → Heldenwahl. Erst „Los“ startet. */
+const wahlNow = (root: FakeEl) => root.querySelectorAll('.hw-sheet').find((w) => !w.classList.contains('leave'));
+const openWahl = (root: FakeEl, how: () => void = () => tap(root, '[data-go]')) => {
+  const warn = console.warn; console.warn = () => {};
+  try {
+    const before = hooks.start;
+    how();
+    ok(!!root.querySelector('.sw-sheet') && !wahlNow(root) && hooks.start === before, 'Starten öffnet nur die Stationsauswahl');
+    tap(root, '[data-sw-go]');
+  } finally { console.warn = warn; }
+  return !root.querySelector('.sw-sheet') && !!wahlNow(root);
+};
+/** „Los“ in der offenen Heldenwahl */
+const los = (root: FakeEl) => q(wahlNow(root)!, '[data-hw-go]').click();
 
 // ================================================================ part 1: the lobby alone
 const lobby = mk();
@@ -62,11 +81,12 @@ let stop = lobby.mount(root);
 
 ok(lobby.isOpen && root.dataset.leave === '620' && !root.classList.contains('quick'), 'Lobby baut sich auf (offen, Abgang dauert 620 ms, volle Einblendung)');
 ok(root.querySelectorAll('.lob-tile').length === TILES.length && root.querySelectorAll('[data-tile]').length === 9, 'neun Kacheln');
-ok(root.querySelectorAll('.lob-cur').length === 2 && q(root, '[data-name]').textContent === 'Blob' && q(root, '[data-level]').textContent === 'Stufe 1', 'Kopfleiste: Profil und zwei Währungen');
+ok(root.querySelectorAll('.lob-cur').length === 3 && q(root, '[data-name]').textContent === 'Blob' && q(root, '[data-level]').textContent === 'Stufe 1', 'Kopfleiste: Profil, zwei Währungen und DNA-Chip');
 ok(['punkte', 'kristalle'].every((c) => q(root, `[data-cur="${c}"] [data-n]`).textContent === '0'), 'Punkte und Kristalle zeigen 0');
-ok(q(root, '[data-pname]').textContent === 'Planet 1 · Moosmond' && q(root, '.lob-open').textContent.includes('offen'), 'Planet 1 · Moosmond, offen');
+ok(!!root.querySelector('[data-dna] [data-n]') && q(root, '[data-dna] [data-n]').textContent === String(D.dnaKonto()) && q(root, '[data-dna]').getAttribute('aria-label') === `DNA: ${D.dnaKonto().toLocaleString('de-DE')}`, 'DNA steht neben den Kristallen (Konto, mit Vorlesetext)');
+ok(q(root, '[data-pname]').textContent === 'Moosmond' && q(root, '.lob-open').textContent.includes('offen'), 'Übersicht: nur Planet „Moosmond“, offen');
 ok(!!root.querySelector('.lob-planet') && !!root.querySelector('[data-stage] .lob-ball'), 'Platzhalter-Planet steht auf der Bühne');
-ok(q(root, '[data-go]').textContent.includes('Starten') && root.querySelectorAll('[data-go]').length === 1, 'ein Knopf „Starten“ (data-go)');
+ok(root.dataset.view === 'planets' && q(root, '.lob-screen').dataset.view === 'planets' && !root.querySelector('[data-go]') && !root.querySelector('.lob-route') && !root.querySelector('[data-lob="station"]') && !root.querySelector('[data-orbit]'), 'Übersicht: keine Stationskette, keine Stationsnamen, keine Statuszeile, kein „Starten“');
 ok(!root.querySelector('[data-tile="werkstatt"]') && !root.querySelector('[data-werk]') && !root.textContent.includes('Werkstatt'), 'keine Kachel „Alien-Werkstatt“ in der Lobby der Spieler');
 ok(root.querySelectorAll('.lob-alone').length === 1 && q(root, '.lob-alone').dataset.tile === 'hilfe', 'Handy: die neunte Kachel („So spielst du“) nimmt die ganze Reihe');
 ok(q(root, '.lob-main').style.getPropertyValue('--rows') === '10' && q(root, '[data-tile="blobs"]').style.getPropertyValue('--row') === '1' && q(root, '[data-tile="punkteshop"]').style.getPropertyValue('--row') === '4' && q(root, '[data-tile="hilfe"]').style.getPropertyValue('--row') === '8', 'breit: zehn halbe Reihen, fünf Kacheln links, vier rechts mittig daneben');
@@ -89,7 +109,7 @@ ok(typed(root) === TERMINAL.idle(PLANETS[0]), 'Terminal: ruhige Zeile fertig get
 ok(clock.pending === 0, 'in Ruhe läuft nichts mehr: keine Zeitgeber offen (wartet nichts im Hintergrund)');
 
 // the build-up sparks ran only once, from timers (all fired by now)
-ok(fired('trace').length === 1 && fired('flare').length === 1 && fired('burst').length >= TILES.length && fired('halo').length === 1, `Aufbau: ein Lichtring, ein Aufleuchten, ${fired('burst').length} Funken, ein Leuchten am Starten-Knopf`);
+ok(fired('trace').length === 1 && fired('flare').length === 1 && fired('burst').length >= TILES.length && fired('halo').length === 0, `Aufbau der Übersicht: ein Lichtring, ein Aufleuchten, ${fired('burst').length} Funken, noch kein Leuchten am Starten-Knopf`);
 
 // the first tap unlocks the sound
 ok(audio.unlocked === 0, 'vor dem ersten Tipp ist der Ton noch gesperrt');
@@ -153,10 +173,13 @@ tap(root, '[data-lob="settings"]'); ok(hooks.settings === 1, 'Zahnrad öffnet di
 tap(root, '[data-cur="kristalle"]');
 ok(said(root) === TERMINAL.currency(CURRENCIES.find((c) => c.id === 'kristalle')!), 'Kristalle antippen: Erklärung im Terminal');
 clock.tick(5000);
+tap(root, '[data-dna]');
+ok(said(root) === TERMINAL.dna && said(root).includes('Evolution'), 'DNA antippen: Erklärung im Terminal');
+clock.tick(5000);
 
 // the arrows with one planet: they answer but do not move on
 tap(root, '[data-lob="next"]');
-ok(said(root) === TERMINAL.onlyOne && q(root, '.lob-planet').classList.contains('bump') && q(root, '[data-pname]').textContent === 'Planet 1 · Moosmond', 'Pfeil rechts: nur Planet 1, Planet wackelt, bleibt Planet 1');
+ok(said(root) === TERMINAL.onlyOne && q(root, '.lob-planet').classList.contains('bump') && q(root, '[data-pname]').textContent === 'Moosmond', 'Pfeil rechts: nur Planet 1, Planet wackelt, bleibt Planet 1');
 clock.tick(5000);
 tap(root, '[data-lob="prev"]');
 ok(q(root, '.lob-planet').style.getPropertyValue('--dir') === '-1' && q(root, '.lob-planet').classList.contains('bump'), 'Pfeil links: Planet wackelt in die andere Richtung');
@@ -193,20 +216,46 @@ dom.press('ArrowLeft', new FakeEl('input'));
 ok(q(root, '.lob-planet').style.getPropertyValue('--dir') === '1', 'Pfeiltaste in einem fremden Feld wird ignoriert');
 clock.tick(5000);
 
-// "Starten": sparks, a flash, the hook, once
+// Planet wählen: erst die zweite Stufe zeigt Stationen und „Starten“
 fxCalls.length = 0;
-tap(root, '[data-go]');
-ok(hooks.start === 1 && fired('forget').length === 1 && fired('forget')[0].args[0] === 'overlay', 'Starten: ruft start() auf und räumt die Lobby-Funken weg');
+tap(root, '.lob-planet');
+ok(root.dataset.view === 'planet' && q(root, '.lob-screen').dataset.view === 'planet' && !!root.querySelector('.lob-route') && !!root.querySelector('[data-lob="back"]')
+  && root.querySelectorAll('[data-lob="station"]').length === 7 && root.querySelectorAll('.lob-stage [data-orbit] [data-lob="station"]').length === 7
+  && !!q(root, '[data-go]') && q(root, '[data-go]').textContent.includes('Starten'), 'Planet geöffnet: Planet im Zentrum, sieben Stationen als Punkte um ihn, Statuskarte, Zurück und Starten');
+ok(fired('halo').length === 1 && fired('halo')[0].args[3] === 'lobby-go', 'Starten-Knopf der Planetenansicht bekommt sein Leuchten');
+
+// "Starten": sparks, a flash, the hook, once
+ok(openWahl(root) && hooks.start === 0, 'Weiter öffnet die Heldenwahl, das Spiel startet noch nicht');
+fxCalls.length = 0;
+los(root);
+ok(hooks.start === 1 && fired('forget').length === 1 && fired('forget')[0].args[0] === 'overlay', 'Heldenwahl „Los“: ruft start() auf und räumt die Lobby-Funken weg');
 const burst = fired('burst')[0], flash = fired('flash')[0];
-ok(burst.args[3] === 70 && burst.args[4] === 600 && flash.args[2] === 220 && flash.args[3] === 90, 'Starten: dieselben Funken und derselbe Blitz wie bei „Landen“ (70 Funken, Blitz 220 × 90)');
+ok(burst.args[3] === 70 && burst.args[4] === 600 && flash.args[2] === 220 && flash.args[3] === 90, 'Los: dieselben Funken und derselbe Blitz wie bei „Landen“ (70 Funken, Blitz 220 × 90)');
+ok(openWahl(root, () => dom.press('Enter')) && hooks.start === 1, 'Eingabetaste und Weiter öffnen die Heldenwahl ebenfalls');
 dom.press('Enter');
-ok(hooks.start === 2, 'Eingabetaste startet ebenfalls');
+ok(hooks.start === 2, 'Eingabetaste in der Heldenwahl startet');
+tap(root, '[data-lob="back"]');
+ok(root.dataset.view === 'planets' && !root.querySelector('[data-go]') && !root.querySelector('.lob-route') && !root.querySelector('[data-lob="station"]') && q(root, '[data-stage]').getAttribute('data-lob') === 'planet', '„Zurück“ bringt wieder die reine Planetenübersicht');
 
 // the player and the wallet change while the lobby stands
 lobby.setProfile({ name: 'Zora <b>', level: 7 });
 lobby.setWallet({ punkte: 12345, kristalle: 8 });
 ok(q(root, '[data-name]').textContent === 'Zora <b>' && q(root, '[data-level]').textContent === 'Stufe 7', 'Profil lässt sich ändern (Name als Text, nicht als Markup)');
 ok(q(root, '[data-cur="punkte"] [data-n]').textContent === '12.345' && q(root, '[data-cur="kristalle"] [data-n]').textContent === '8', 'Punkte mit Tausenderpunkt, Kristalle');
+// Gespräch 11 (Fassung 66): der DNA-Chip folgt dem DNA-Konto sofort, ohne Neuladen der Lobby
+{
+  const dnaMem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, String(v)); }, removeItem: (k: string) => { m.delete(k); } }; };
+  const dnaStore = dnaMem();
+  D.ladeDna(dnaStore as never);
+  lobby.setWallet({ punkte: 12345 }); // zeichnet neu (DNA jetzt 0)
+  const vor = D.dnaKonto();
+  D.gibDna(25);
+  ok(q(root, '[data-dna] [data-n]').textContent === '25' && q(root, '[data-dna]').getAttribute('aria-label') === 'DNA: 25', 'DNA-Chip aktualisiert sich live, sobald DNA dazukommt');
+  D.gibDna(10015);
+  ok(q(root, '[data-dna] [data-n]').textContent === '10.040' && D.dnaKonto() === vor + 10040, 'DNA mit Tausenderpunkt (10.040) folgt dem Konto');
+  D.gibDnaAus(40);
+  ok(q(root, '[data-dna] [data-n]').textContent === '10.000', 'DNA-Chip sinkt mit, wenn DNA ausgegeben wird (Evolution)');
+}
 lobby.setAction('talente', () => { hooks.help += 100; });
 ok(!q(root, '[data-tile="talente"]').classList.contains('soon'), 'setAction: die Kachel verliert ihr „bald“');
 tap(root, '[data-tile="talente"]');
@@ -238,27 +287,33 @@ const un = lobby.plug((view) => {
 });
 stop();
 ok(!lobby.isOpen && clock.pending === 0 && dom.windowListeners('keydown') === 0, 'stop(): Lobby zu, keine Zeitgeber, keine Tastenlauscher übrig');
+// nach stop() hört die Lobby nicht mehr auf das DNA-Konto und lässt nichts zurück
+q(root, '[data-dna] [data-n]').textContent = 'X';
+D.gibDna(5);
+ok(q(root, '[data-dna] [data-n]').textContent === 'X', 'stop(): DNA-Lauscher ist abgemeldet');
+{ const m = new Map<string, string>(); D.ladeDna({ getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, String(v)); }, removeItem: (k: string) => { m.delete(k); } } as never); }
 stop = lobby.mount(root);
 ok(plugged === 1 && root.querySelector('[data-stage]')!.classList.contains('taken'), 'Plug-in läuft bei jedem Aufbau; der Platzhalter-Planet tritt zur Seite');
 ok(said(root) === 'Hallo vom Plug-in', 'Plug-in: view.say schreibt ins Terminal');
 clock.tick(5000);
 
 const dots = () => root.querySelectorAll('.lob-dot');
-const goBtn = () => q(root, '[data-go]');
+const goBtn = () => root.querySelector('[data-go]');
 const shown = () => q(root, '[data-pname]').textContent;
+const markers = () => [...root.querySelectorAll('.lob-stage [data-lob="station"]')];
 ok(dots().length === PLANETS.length && dots()[0].classList.contains('on') && dots()[0].getAttribute('aria-current') === 'true' && dots().filter((d) => d.classList.contains('shut')).length === PLANETS.length - 1, 'Punkte: einer je Planet, der erste leuchtet, die gesperrten sind gedämpft');
-ok(!q(root, '[data-lock]').classList.contains('on') && q(root, '[data-lockhint]').textContent === '' && !goBtn().classList.contains('locked') && goBtn().getAttribute('aria-disabled') === 'false' && !goBtn().innerHTML.includes('<rect'), 'Planet 1: keine Sperrplakette, „Starten“ ist aktiv und zeigt den Pfeil');
-ok(q(root, '[data-stage]').dataset.planet === 'moosmond' && q(root, '[data-stage]').dataset.open === 'true', 'die Bühne weiß, welcher Planet steht und ob er offen ist (data-planet, data-open)');
+ok(!q(root, '[data-lock]').classList.contains('on') && q(root, '[data-lockhint]').textContent === '' && !goBtn() && !root.querySelector('.lob-route') && markers().length === 0, 'Planet 1 in der Übersicht: keine Sperrplakette, keine Stationen, kein „Starten“');
+ok(q(root, '[data-stage]').dataset.planet === 'moosmond' && q(root, '[data-stage]').dataset.open === 'true' && q(root, '[data-stage]').dataset.lob === 'planet', 'die Bühne weiß, welcher Planet steht, ob er offen ist und dass sie ihn öffnet');
 
 // the right arrow: planet 2 is locked
 heard.length = 0; fxCalls.length = 0; audio.played.length = 0;
 tap(root, '[data-lob="next"]');
 const p2 = PLANETS[1];
-ok(lobby.planet.id === p2.id && shown() === planetTitle(p2) && q(root, '[data-psub]').textContent === p2.sub, `Pfeil rechts: ${planetTitle(p2)} mit eigener Zeile „${p2.sub}“`);
+ok(lobby.planet.id === p2.id && shown() === p2.name && q(root, '[data-psub]').textContent === p2.sub, `Pfeil rechts: ${p2.name} mit eigener Zeile „${p2.sub}“`);
 ok(heard.join() === `${p2.id}:1:1`, 'das Plug-in erfährt Planet, Platz und Richtung (rechts = 1)');
 ok(q(root, '.lob-open').classList.contains('shut') && q(root, '.lob-open').textContent.includes('gesperrt') && root.querySelectorAll('.lob-planet').length === 1 && q(root, '.lob-planet').classList.contains('shut'), 'gesperrt: Schild „gesperrt“, nur ein Planet auf der Bühne, der Platzhalter ist abgedunkelt');
 ok(q(root, '[data-lock]').classList.contains('on') && q(root, '[data-lockhint]').textContent === 'Schließe Planet 1 ab' && q(root, '[data-lockhint]').textContent === unlockHint(p2), 'Sperrplakette erscheint mit „Schließe Planet 1 ab“');
-ok(goBtn().classList.contains('locked') && goBtn().getAttribute('aria-disabled') === 'true' && goBtn().innerHTML.includes('<rect') && goBtn().textContent.includes('Starten'), '„Starten“ zeigt ein Schloss und ist als gesperrt gekennzeichnet');
+ok(!goBtn() && !root.querySelector('.lob-route') && markers().length === 0 && !root.querySelector('.lob-route-status'), 'gesperrter Planet: keine Stationen, keine Statuszeile, kein „Starten“');
 ok(dots()[1].classList.contains('on') && !dots()[0].classList.contains('on') && dots()[1].getAttribute('aria-current') === 'true' && !dots()[0].hasAttribute('aria-current'), 'Punkte folgen: der zweite leuchtet');
 ok(said(root) === TERMINAL.arrive(p2) && !canStart(p2), 'Terminal sagt, dass der Planet gesperrt ist und was fehlt');
 ok(audio.played.some((a) => a[0] === 'tap' && a[2] === 0.62) && !audio.played.some((a) => a[0] === 'reveal'), 'gesperrter Planet: tiefes, leises Ticken (vorhandener Klang „tap“), kein Glöckchen');
@@ -266,15 +321,16 @@ ok(q(root, '.lob-name').classList.contains('swap') && q(root, '.lob-name').style
 ok(q(root, '[data-stage]').dataset.planet === p2.id && q(root, '[data-stage]').dataset.open === 'false', 'die Bühne weiß vom neuen Planeten');
 clock.tick(5000);
 
-// "Starten" on a locked planet: no start, a dull answer
+// tapping a locked planet: only the lock hint, no stations, no „Starten“
 const startsBefore = hooks.start;
 fxCalls.length = 0; audio.played.length = 0;
-tap(root, '[data-go]');
-ok(hooks.start === startsBefore && fired('forget').length === 0, 'Starten auf gesperrtem Planeten: das Spiel startet nicht, die Lobby bleibt');
-ok(said(root) === TERMINAL.blocked(p2) && said(root).includes('Schließe Planet 1 ab'), 'Starten auf gesperrtem Planeten: der Hinweis steht im Terminal');
-ok(goBtn().classList.contains('nope') && audio.played.some((a) => a[0] === 'crack') && fired('burst').length === 1 && fired('burst')[0].args[2] === '#ff7a9a', 'gesperrt: Wackeln, dumpfer Klang (vorhandenes „crack“), ein paar rote Funken');
+tap(root, '.lob-planet');
+ok(lobby.planet.id === p2.id && root.dataset.view === 'planets' && !goBtn() && !root.querySelector('.lob-route') && markers().length === 0
+  && hooks.start === startsBefore && !root.querySelector('.sw-sheet') && !wahlNow(root), 'gesperrter Planet: Antippen öffnet keine Stationen und keinen Start');
+ok(said(root) === TERMINAL.arrive(p2) && said(root).includes('Schließe Planet 1 ab') && q(root, '.lob-planet').classList.contains('bump'), 'gesperrter Planet: Sperr-Hinweis im Terminal, Planet wackelt');
+ok(audio.played.some((a) => a[0] === 'crack') && fired('burst').length === 1 && fired('burst')[0].args[2] === '#ff7a9a', 'gesperrt: dumpfer Klang (vorhandenes „crack“), ein paar rote Funken');
 dom.press('Enter');
-ok(hooks.start === startsBefore, 'auch die Eingabetaste startet auf einem gesperrten Planeten nicht');
+ok(root.dataset.view === 'planets' && !goBtn() && markers().length === 0 && hooks.start === startsBefore && said(root) === TERMINAL.arrive(p2), 'Enter auf gesperrtem Planeten: wieder nur der Hinweis, kein Start');
 clock.tick(5000);
 ok(said(root) === TERMINAL.idle(p2), 'danach geht das Terminal zur ruhigen Zeile des gesperrten Planeten');
 
@@ -283,13 +339,13 @@ let walked = 1;
 for (let i = 2; i < PLANETS.length; i++) {
   tap(root, '[data-lob="next"]'); walked++;
   const p = PLANETS[i];
-  ok(lobby.planet.id === p.id && shown() === planetTitle(p) && q(root, '[data-lockhint]').textContent === `Schließe Planet ${i} ab` && goBtn().classList.contains('locked'), `${planetTitle(p)}: gesperrt, „Schließe Planet ${i} ab“`);
+  ok(lobby.planet.id === p.id && shown() === p.name && q(root, '[data-lockhint]').textContent === `Schließe Planet ${i} ab` && !goBtn() && markers().length === 0, `${p.name}: gesperrt, „Schließe Planet ${i} ab“, keine Stationen`);
   clock.tick(300);
 }
 ok(new Set(PLANETS.map((p) => p.name)).size === PLANETS.length && new Set(PLANETS.map((p) => p.sub)).size === PLANETS.length, 'jeder Planet hat einen eigenen Namen und eine eigene Zeile');
 // past the last one the arrow runs round to planet 1, which is open again
 tap(root, '[data-lob="next"]');
-ok(lobby.planet.id === 'moosmond' && heard[heard.length - 1] === 'moosmond:0:1' && !goBtn().classList.contains('locked') && !q(root, '[data-lock]').classList.contains('on') && !q(root, '.lob-planet').classList.contains('shut'), 'nach dem letzten Planeten kommt wieder Planet 1: offen, Plakette weg, „Starten“ aktiv');
+ok(lobby.planet.id === 'moosmond' && heard[heard.length - 1] === 'moosmond:0:1' && !goBtn() && !q(root, '[data-lock]').classList.contains('on') && !q(root, '.lob-planet').classList.contains('shut') && markers().length === 0, 'nach dem letzten Planeten kommt wieder Planet 1: offen, Plakette weg, Übersicht ohne Stationen');
 ok(q(root, '[data-lockhint]').textContent === '' && dots()[0].classList.contains('on') && dots().filter((d) => d.classList.contains('on')).length === 1, 'Plakettentext leer, genau ein Punkt leuchtet');
 clock.tick(5000);
 
@@ -328,25 +384,48 @@ ok(!q(root, '[data-stage]').classList.contains('taken'), 'view.showPlaceholder()
 seen!.hidePlaceholder();
 clock.tick(5000);
 
-// the keys
+// the keys in the overview: arrows choose the planet, Enter opens it, Esc returns
 dom.press('ArrowRight');
-ok(lobby.planet.id === PLANETS[1].id, 'Pfeiltaste rechts: nächster Planet');
+ok(lobby.planet.id === PLANETS[1].id && root.dataset.view === 'planets' && !goBtn(), 'Pfeiltaste rechts: nächster Planet (Übersicht)');
 dom.press('ArrowLeft');
 ok(lobby.planet.id === 'moosmond', 'Pfeiltaste links: zurück');
+dom.press('Enter');
+ok(lobby.planet.id === 'moosmond' && root.dataset.view === 'planet' && !!goBtn() && markers().length === 7 && markers().every((b) => b.closest('[data-stage]') === q(root, '[data-stage]')),
+  'Enter öffnet Planet 1: Stationen erscheinen als Punkte um den Planeten, „Starten“ ist da');
+ok(shown() === planetTitle(PLANETS[0]) && q(root, '.lob-screen').dataset.view === 'planet' && !!q(root, '[data-lob="back"]') && !!q(root, '[data-route]'), 'Planetenansicht: Name, Statuskarte und „Zurück“');
+// while the planet is open, a swipe/plugin arrow does not jump to another planet; Esc goes back
+const beforeSwipe = lobby.planet.id;
+seen!.go(1);
+ok(lobby.planet.id === beforeSwipe && root.dataset.view === 'planet', 'in der Planetenansicht wechselt view.go nicht den Planeten');
+dom.press('Escape');
+ok(root.dataset.view === 'planets' && lobby.planet.id === 'moosmond' && !goBtn() && markers().length === 0 && q(root, '[data-stage]').dataset.lob === 'planet', 'Escape führt zurück in die Planetenübersicht');
 clock.tick(5000);
 
-// Planet 1 starts as ever
+// Planet 1 starts as ever: open, selected first station, Start → hero choice
 const startsNow = hooks.start;
+dom.press('Enter');
 fxCalls.length = 0;
-tap(root, '[data-go]');
-ok(hooks.start === startsNow + 1 && fired('forget').length === 1, 'Starten auf Planet 1: startet wie bisher');
+ok(openWahl(root) && hooks.start === startsNow, 'Planet 1: Weiter öffnet die Heldenwahl');
+los(root);
+ok(hooks.start === startsNow + 1 && fired('forget').length === 1, 'Starten auf Planet 1: nach „Los“ startet es wie bisher');
 clock.tick(5000);
+ok(openWahl(root, () => dom.press('Enter')) && hooks.start === startsNow + 1, 'Eingabetaste öffnet die Heldenwahl ebenfalls');
+dom.press('Enter');
+ok(hooks.start === startsNow + 2, 'Eingabetaste in der Heldenwahl startet');
+// back to the overview before the planet choice test
+{
+  const back = root.querySelector('[data-lob="back"]') as FakeEl | null;
+  if (back) back.click();
+  else dom.press('Escape');
+}
+ok(root.dataset.view === 'planets', 'zurück in der Planetenübersicht');
 
 // the lobby remembers the planet when it is built again (back from a sheet)
 seen!.go(1);
 stop();
 stop = lobby.mount(root);
-ok(lobby.planet.id === PLANETS[1].id && shown() === planetTitle(PLANETS[1]) && goBtn().classList.contains('locked') && q(root, '[data-lock]').classList.contains('on') && dots()[1].classList.contains('on'), 'neu aufgebaut: die Lobby zeigt den Planeten, auf dem sie stand (gesperrt, Plakette, Punkt)');
+ok(lobby.planet.id === PLANETS[1].id && shown() === PLANETS[1].name && !goBtn() && q(root, '[data-lock]').classList.contains('on') && dots()[1].classList.contains('on'),
+  'neu aufgebaut: die Lobby zeigt den Planeten, auf dem sie stand (gesperrt, Plakette, Punkt, ohne Stationen)');
 ok(seen!.index === 1, 'das Plug-in bekommt beim Neuaufbau den Platz des gewählten Planeten');
 tap(root, '[data-i="0"]');
 clock.tick(5000);
@@ -364,7 +443,7 @@ const quick = new FakeEl('div'); quick.className = 'overlay lobby'; dom.body.app
 const stopQuick = lobby.mount(quick, true);
 ok(quick.classList.contains('quick') && typed(quick) === TERMINAL.idle(PLANETS[0]) && said(quick) === TERMINAL.idle(PLANETS[0]), 'kurzer Aufbau: kein Tippen, ruhige Zeile steht gleich da');
 clock.tick(20000);
-ok(fired('trace').length === 0 && fired('burst').length === 0 && fired('halo').length === 1, 'kurzer Aufbau: keine Funkenreihe, nur das Leuchten am Starten-Knopf');
+ok(fired('trace').length === 0 && fired('burst').length === 0 && fired('halo').length === 0 && !goBtn(), 'kurzer Aufbau der Übersicht: keine Funkenreihe, kein Starten-Knopf');
 ok(clock.pending === 0, 'kurzer Aufbau: danach nichts Offenes');
 
 // mounting again without stopping first never leaves a second set of listeners
@@ -411,7 +490,11 @@ ok(clock.pending === 0, 'HUD: bei offener Lobby läuft nach der Begrüßung nich
 
 // Starten
 const first = lobbyOverlay()!;
-tap(first, '[data-go]');
+ok(!first.querySelector('[data-go]') && !!first.querySelector('[data-lob="planet"]'), 'HUD: die Lobby startet in der Planetenübersicht ohne „Starten“');
+tap(first, '.lob-planet');
+ok(first.dataset.view === 'planet' && !!first.querySelector('.lob-route') && !!first.querySelector('[data-go]'), 'HUD: Klick auf den Planeten öffnet seine Stationen samt „Starten“');
+ok(openWahl(first) && events.length === 0, 'HUD: Weiter öffnet die Heldenwahl, die Lobby bleibt');
+los(first);
 ok(events.join() === 'start' && first.classList.contains('leave') && !hud.blocked && !hud.lobby.isOpen, 'HUD: Starten schließt die Lobby und startet das Spiel (nicht mehr gesperrt, Lobby beendet)');
 ok(app.children.includes(first), 'HUD: die Lobby blendet noch aus, sie ist nicht sofort weg');
 clock.tick(610);
@@ -428,7 +511,8 @@ const lobbyA = lobbyOverlay()!;
 tap(lobbyA, '[data-tile="hilfe"]');
 const help = live().find((c) => c.classList.contains('sheet'))!;
 ok(!!help && help.dataset.fromLobby === '1' && !hud.lobby.isOpen && !events.includes('pause:true') && lobbyA.classList.contains('leave') && lobbyA.classList.contains('swap'), 'HUD: „So spielst du“ öffnet das Blatt über der Lobby (kein Pausieren, Lobby tritt schnell ab)');
-ok(help.textContent.includes('So spielst du') && help.textContent.includes('Heilen') && help.textContent.includes('Teilen'), 'HUD: Hilfe erklärt Heilen und Teilen');
+// Gespräch 10, Schritt 4: Heilen/Teilen sind im normalen Spiel aus – die Hilfe erklärt Spezial, Zielwahl, Tempo/Pause und Level-up
+ok(help.textContent.includes('So spielst du') && ['Spezial', 'Zielwahl', 'Tempo', 'Level-up'].every((w) => help.textContent.includes(w)), 'HUD: Hilfe erklärt Spezial, Zielwahl, Tempo und Level-up');
 clock.tick(270);
 ok(!app.children.includes(lobbyA), 'HUD: die abgetretene Lobby ist nach 260 ms weg');
 tap(help, '[data-x]');
@@ -458,23 +542,32 @@ const area = live().find((c) => c.classList.contains('gm-area'))!;
 tap(area, '[data-werk]');
 const werk = live().find((c) => c.classList.contains('sheet'));
 ok(!!werk && werk.dataset.fromLobby === 'gm' && werk.textContent.includes('Alien-Werkstatt') && !events.includes('pause:true'), 'HUD: „Monster-Regler“ öffnet die echte Alien-Werkstatt, ohne das Spiel anzuhalten');
-ok(!!werk && werk.querySelectorAll('.alien').length === 6 && werk.textContent.includes('Nippelzwicker'), 'HUD: die Werkstatt zeigt alle sechs Arten (mit dem Nippelzwicker)');
 {
-  // gespraech-4, step 3: the Nippelzwicker's variant and colour, chosen with big buttons in its detail view
   const al = await import('../src/game/aliens.ts');
+  const species = werk!.querySelectorAll('.alien').map((card) => card.dataset.sp);
+  ok(species.length === al.SPECIES_IDS.length && al.SPECIES_IDS.every((id) => species.includes(id)) && werk!.textContent.includes('Gribber'),
+    'HUD: die Werkstatt zeigt jede Alien-Art genau einmal (mit dem Gribber)');
+  // Variante und Farbe des Nippelzwickers in der Detailansicht
+  const pick = (key: string, v: string) => { tap(werk!, `[data-al-knopf="${key}"]`); tap(werk!, `[data-al-lage="${key}"] .al-ein[data-v="${v}"]`); };
+  const shown = (key: string) => q(werk!, `[data-al-knopf="${key}"]`).textContent;
   tap(werk!, '[data-more="nippel"]');
-  ok(werk!.querySelectorAll('[data-variant]').length === 5 && werk!.querySelectorAll('[data-farbe]').length === 6 && q(werk!, '[data-variant="standard"]').getAttribute('aria-pressed') === 'true' && q(werk!, '[data-farbe="gebiet"]').classList.contains('sel'), 'Werkstatt: beim Nippelzwicker fünf Knöpfe „Variante“ (Standard gewählt) und sechs „Farbe“ (nach Gebiet gewählt)');
-  tap(werk!, '[data-variant="elite"]');
-  ok(al.variantOf('nippel') === 'elite' && q(werk!, '[data-variant="elite"]').classList.contains('sel') && !q(werk!, '[data-variant="standard"]').classList.contains('sel') && q(werk!, '[data-farbe-note]').textContent.includes('gold'), 'Werkstatt: Elite gewählt, die Zeile darunter sagt, dass Elite gold bleibt');
-  tap(werk!, '[data-farbe="sumpf"]');
-  ok(al.farbeChoiceOf('nippel') === 'sumpf' && q(werk!, '[data-farbe="sumpf"]').getAttribute('aria-pressed') === 'true', 'Werkstatt: Farbe Sumpf gewählt');
-  tap(werk!, '[data-variant="blutung"]');
+  tap(werk!, '[data-al-knopf="variante"]');
+  ok(werk!.querySelectorAll('[data-al-lage="variante"] .al-ein').length === 5 && q(werk!, '[data-al-lage="variante"] .al-ein[data-v="standard"]').getAttribute('aria-selected') === 'true', 'Werkstatt: beim Nippelzwicker die Liste „Variante“ mit fünf Einträgen (Standard gewählt)');
+  tap(werk!, '[data-al-lage="variante"] [data-al-zu]');
+  tap(werk!, '[data-al-knopf="farbe"]');
+  ok(werk!.querySelectorAll('[data-al-lage="farbe"] .al-ein').length === 6 && q(werk!, '[data-al-lage="farbe"] .al-ein[data-v="gebiet"]').classList.contains('sel'), 'Werkstatt: und die Liste „Farbe“ mit sechs Einträgen (nach Gebiet gewählt)');
+  tap(werk!, '[data-al-lage="farbe"] [data-al-zu]');
+  pick('variante', 'elite');
+  ok(al.variantOf('nippel') === 'elite' && shown('variante').includes('Elite') && q(werk!, '[data-farbe-note]').textContent.includes('gold'), 'Werkstatt: Elite gewählt, die Zeile darunter sagt, dass Elite gold bleibt');
+  pick('farbe', 'sumpf');
+  ok(al.farbeChoiceOf('nippel') === 'sumpf' && shown('farbe').includes('Sumpf'), 'Werkstatt: Farbe Sumpf gewählt');
+  pick('variante', 'blutung');
   ok(al.variantOf('nippel') === 'blutung' && q(werk!, '[data-farbe-note]').textContent.includes('Sumpf'), 'Werkstatt: Blutung trägt die gewählte Farbe (Zeile nennt sie)');
   tap(werk!, '[data-reset="nippel"]');
-  ok(al.variantOf('nippel') === 'standard' && al.farbeChoiceOf('nippel') === 'gebiet' && q(werk!, '[data-variant="standard"]').classList.contains('sel') && q(werk!, '[data-farbe="gebiet"]').classList.contains('sel'), 'Werkstatt: „Zurücksetzen“ bringt Standard und Farbe nach Gebiet');
+  ok(al.variantOf('nippel') === 'standard' && al.farbeChoiceOf('nippel') === 'gebiet' && shown('variante').includes('Standard') && shown('farbe').includes('Nach Gebiet'), 'Werkstatt: „Zurücksetzen“ bringt Standard und Farbe nach Gebiet');
   tap(werk!, '[data-back]');
   tap(werk!, '[data-more="zwick"]');
-  ok(werk!.querySelectorAll('[data-variant]').length === 0 && werk!.querySelectorAll('[data-farbe]').length === 0, 'Werkstatt: der Zwickkäfer hat keine Varianten und Farben');
+  ok(!werk!.querySelector('[data-al="variante"]') && !werk!.querySelector('[data-al="farbe"]'), 'Werkstatt: der Zwickkäfer hat keine Varianten und Farben');
   tap(werk!, '[data-back]');
   al.resetAll();
 }
@@ -495,7 +588,74 @@ ok(events.join() === 'pause:true' && live().length === 1 && !live()[0].dataset.f
 tap(live()[0], '[data-x]');
 clock.tick(1000);
 ok(events.join() === 'pause:true,pause:false' && live().length === 0 && !hud.lobby.isOpen, 'HUD (im Spiel): „Fertig“ lässt das Spiel weiterlaufen, keine Lobby kommt zurück');
-ok(!/data-a="species"/.test(String(Hud.prototype.constructor)) && (priv.workshop as (...a: unknown[]) => void).length === 0, 'HUD (im Spiel): kein Knopf „Arten“ mehr, die Werkstatt hat keinen Weg aus dem Kampf');
+// (die Werkstatt hat seit den GM-Planeten Parameter – Fokus-Art und Herkunftsplanet –, der Weg aus dem Kampf bleibt trotzdem zu: kein Knopf im Gerüst)
+ok(!/data-a="species"/.test(String(Hud.prototype.constructor)) && !hudHtml(art as never).includes('data-a="species"') && !hudHtml(art as never).includes('data-a="build" data-what="species"'), 'HUD (im Spiel): kein Knopf „Arten“ mehr, die Werkstatt hat keinen Weg aus dem Kampf');
+
+// Die Rückfrage über der Pause darf den Lauf auch nicht kurz fortsetzen.
+const { Sim } = await import('../src/game/sim.ts');
+priv.sim = new Sim(7);
+events.length = 0;
+(priv.pauseScreen as () => void).call(hud);
+const pause = live()[0];
+const askLobby = () => tap(pause, '[data-x="lobby"]');
+const stillPaused = () => events.join() === 'pause:true' && hud.blocked && live().length === 1
+  && live()[0] === pause && dom.windowListeners('keydown') === 0;
+askLobby();
+askLobby();
+ok(live().length === 2 && events.join() === 'pause:true' && q(app, '[data-lobby-ask] h2').textContent === 'Zurück in die Lobby?',
+  'Pause: zweimal „Zur Lobby“ öffnet nur eine Rückfrage');
+tap(app, '[data-lobby-no]');
+ok(stillPaused(), 'Abbrechen lässt die Pause unverändert');
+askLobby();
+dom.press('Escape');
+ok(stillPaused(), 'Esc schließt nur die Rückfrage über der Pause');
+askLobby();
+tap(app, '[data-lobby-ask]');
+ok(stillPaused(), 'Tipp daneben lässt dieselbe Pause offen');
+askLobby();
+const yes = q(app, '[data-lobby-yes] span');
+yes.click();
+yes.click();
+ok(events.join() === 'pause:true,lobby' && !hud.blocked && !live().length && dom.windowListeners('keydown') === 0,
+  'Pause: Bestätigen wechselt genau einmal zur Lobby, ohne den Lauf fortzusetzen');
+clock.tick(300);
+
+events.length = 0;
+(priv.pauseScreen as () => void).call(hud);
+tap(live()[0], '[data-x="lobby"]');
+const stale = q(app, '[data-lobby-yes]');
+hud.close();
+stale.click();
+ok(events.join() === 'pause:true,pause:false' && !live().length && dom.windowListeners('keydown') === 0,
+  'Schließen der Pause von außen entfernt die Rückfrage und alle ihre Listener');
+
+// Auswertung: Alle Abbruchwege lassen das Blatt und den Lauf unangetastet.
+events.length = 0;
+Object.assign(priv, { herald: { clear() {} }, nums: { clear() {} } });
+hud.results(new Sim(7), true);
+const result = live()[0];
+const retry = () => tap(result, '[data-restart]');
+const stillOver = () => !events.length && hud.blocked && live().length === 1 && live()[0] === result
+  && !dom.windowListeners('keydown') && !app.querySelector('.bn-ask');
+retry();
+retry();
+ok(live().length === 2 && !events.length && q(app, '[data-restart-ask] h2').textContent === 'Nochmal spielen?'
+  && q(app, '[data-restart-yes]').textContent === 'Ja, nochmal spielen', 'Doppeltipp öffnet eine einzige Neustartfrage');
+tap(app, '[data-restart-no]');
+ok(stillOver(), 'Abbrechen lässt das Ergebnis offen');
+retry();
+dom.press('Escape');
+ok(stillOver(), 'Esc lässt das Ergebnis offen');
+retry();
+tap(app, '[data-restart-ask]');
+ok(stillOver(), 'Tipp daneben lässt das Ergebnis offen');
+retry();
+const restart = q(app, '[data-restart-yes] span');
+restart.click();
+restart.click();
+ok(events.join() === 'restart' && !hud.blocked && !live().length && !dom.windowListeners('keydown'),
+  'Bestätigen startet genau einmal und entfernt Ergebnis, Dialog und Tastatur-Listener');
+clock.tick(400);
 
 // a sheet replaces the lobby for good when it was not opened from it
 hud.title(); settle();

@@ -10,9 +10,11 @@ import {
   importEncounters, resetEncounters, rollMutations, sameSet, sanitize, saveEncounters, stageSize, updateEncounters,
   type EncounterDef, type EncounterSet,
 } from '../src/game/encounters.ts';
-import { HALF_X, HALF_Z, LANDING, METEORS, OBSTACLES } from '../src/game/layout.ts';
+import { HALF_X, HALF_Z, LANDING, METEORS, OBSTACLES, weit } from '../src/game/layout.ts';
 import { SAFETY, Sim, type Enemy } from '../src/game/sim.ts';
+import { helpBlob } from '../src/game/blobprofile.ts';
 import { Beetle } from '../src/creatures/beetles.ts';
+import { allSets, mutantName, setById } from '../src/game/alienSets.ts';
 
 let bad = 0;
 const ok = (cond: boolean, text: string) => { console.log(`${cond ? '✓' : '✗'} ${text}`); if (!cond) bad++; };
@@ -110,7 +112,7 @@ function problems(set: unknown): string[] {
     () => ['zwick', 'drache', 3, null], () => POND_SPOT.x, () => -4.7, () => -0.5, () => ({ on: 'ja', pool: ['quatsch', 'giftnest', 'giftnest'] }),
     () => Object.create(null), () => JSON.stringify(FACTORY).slice(0, 80),
   ])();
-  const POND_SPOT = { x: -4.7, z: -0.5 };
+  const POND_SPOT = { x: weit(-4.7), z: weit(-0.5) };
   /** set junk at random places of a copy of the factory, delete things, double ids, move places into the pond */
   const wreck = (): unknown => {
     const s = factorySet() as unknown as Record<string, unknown>;
@@ -217,21 +219,24 @@ const copyOf = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
 const canMeet = (set: EncounterSet, i: number) => pickEncounter(set, 'moosmond', i, () => 0) !== null;
 /** how many random changes one enemy of `enc` gets: `perEnemy`, but never more than the slots its list covers */
 const wantMods = (enc: EncounterDef) => Math.min(enc.perEnemy, new Set(enc.mutations.map((m) => modDef(m)!.slot)).size);
-interface Met { after: number; id: string; n: number; wave: number; spawned: number; remaining: number; expect: number; sig: string[] }
+interface Met { after: number; id: string; n: number; wave: number; spawned: number; remaining: number; expect: number; sig: string[]; /** Gespräch 5: set mutants in it */ setN?: number }
 
 interface Run {
   over: string; time: number; nan: boolean; reached: number[]; stageCount: number; misplaced: string[]; guardians: number; swarm: boolean; win: boolean;
   /** the encounters between stages: which came, what each enemy wore, what was wrong with it */
   met: Met[]; ended: number; encBad: string[]; kills: number; total: number; leaders: number; mutants: number;
+  /** Gespräch 5: set mutants that came */
+  setMutants: number;
 }
 function play(set: EncounterSet, seed: number): Run {
-  const sim = new Sim(seed, { set });
+  // Gespräch 10: Lauf „mit Hilfe“ – das Werk mit Heilen und Teilen an (helpBlob), dazu die Spezialfähigkeit des Helden, sobald bereit
+  const sim = new Sim(seed, { set, blob: helpBlob() });
   const map = mapOf(sim.set, 'moosmond');
   const placeOf = new Map(map.stages.flatMap((s, i) => s.guardians.map((g) => [g.id, { i, x: g.x, z: g.z }] as const)));
   const misplaced: string[] = [];
   let guardians = 0;
   const met: Met[] = [], encBad: string[] = [];
-  let ended = 0, leaders = 0, mutants = 0;
+  let ended = 0, leaders = 0, mutants = 0, setMutants = 0;
   /** one of an encounter's enemies came: count it and look at what it wears */
   const mutant = (e: Enemy) => {
     const cur = met[met.length - 1];
@@ -248,6 +253,19 @@ function play(set: EncounterSet, seed: number): Run {
       cur.sig.push(`★${e.sp}:${worn.join('+')}`);
       return;
     }
+    // Gespräch 5: a set mutant wears exactly one allowed set, the whole of it (nothing of the species underneath), at most one per encounter
+    if (e.unique?.set) {
+      setMutants++;
+      cur.setN = (cur.setN ?? 0) + 1;
+      const sm = enc.setMutant, set = setById(e.unique.set.id);
+      if (!sm.on || !(sm.chance > 0)) encBad.push(`${enc.name}: Set-Mutant, obwohl aus`);
+      if (!set || (sm.sets.length && !sm.sets.includes(set.id))) encBad.push(`${enc.name}: Set ${e.unique.set.id} nicht erlaubt (${sm.sets.join() || 'alle'})`);
+      if (set && (worn.join() !== set.mods.join() || !e.tune?.whole)) encBad.push(`${enc.name}: Set-Mutant trägt ${worn.join()} statt ${set.mods.join()}`);
+      if (set && e.unique.name !== mutantName(set, e.sp)) encBad.push(`${enc.name}: Set-Mutant heißt ${e.unique.name}`);
+      if (cur.setN > 1) encBad.push(`${enc.name}: ${cur.setN} Set-Mutanten in einer Begegnung`);
+      cur.sig.push(`◆${e.sp}:${worn.join('+')}`);
+      return;
+    }
     const rolled = e.tune?.mods ?? [];
     if (rolled.length) mutants++;
     if (!rolled.every((m) => enc.mutations.includes(m))) encBad.push(`${enc.name}: ${rolled.join()} nicht alle erlaubt (${enc.mutations.join()})`);
@@ -257,7 +275,7 @@ function play(set: EncounterSet, seed: number): Run {
     cur.sig.push(`${e.sp}:${rolled.join('+')}`);
   };
   const seen = (e: Enemy) => {
-    if (!e.unique || e.unique.lead) return;
+    if (e.poi || !e.unique || e.unique.lead || e.unique.set) return;
     guardians++;
     const at = placeOf.get(e.unique.id);
     if (!at || at.i !== sim.stage || Math.hypot(e.x - at.x, e.z - at.z) > 1.2) misplaced.push(`${e.unique.name}: Stufe ${sim.stage + 1} statt ${at ? at.i + 1 : '?'}, ${Math.hypot(e.x - (at?.x ?? 0), e.z - (at?.z ?? 0)).toFixed(2)} vom Ort`);
@@ -283,9 +301,10 @@ function play(set: EncounterSet, seed: number): Run {
     const b = sim.main;
     if (b.hp / b.max < 0.5) sim.heal();
     if (sim.enemies.filter((e) => e.alive && e.aggro).length >= 3) sim.split();
+    if (sim.specialReady) sim.useSpecial();
     if (sim.enemies.some((e) => !Number.isFinite(e.hp) || !Number.isFinite(e.x) || !Number.isFinite(e.z)) || sim.blobs.some((q) => !Number.isFinite(q.hp) || !Number.isFinite(q.x) || !Number.isFinite(q.z))) { nan = true; break; }
   }
-  return { over: sim.over ?? 'HÄNGT', time: sim.time, nan, reached, stageCount: map.stages.length, misplaced, guardians, swarm, win: sim.over === 'win', met, ended, encBad, kills: sim.kills, total: sim.total, leaders, mutants };
+  return { over: sim.over ?? 'HÄNGT', time: sim.time, nan, reached, stageCount: map.stages.length, misplaced, guardians, swarm, win: sim.over === 'win', met, ended, encBad, kills: sim.kills - sim.poiKills, total: sim.total, leaders, mutants, setMutants };
 }
 {
   for (const [label, makeSet] of [['Werk', () => factorySet()], ['Zufall', (s: number) => randomSet(s * 7919)]] as const) {
@@ -309,7 +328,7 @@ function play(set: EncounterSet, seed: number): Run {
     ok(nan === 0, `${label}: keine NaN bei Leben und Orten`);
     ok(!missing.length, `${label}: jeder Sieg ging durch jede Stufe der Reihe nach${missing.length ? ' – ' + missing.slice(0, 3).join(' | ') : ''}`);
     ok(!misplaced.length && guards > 0, `${label}: ${guards} Wächter erschienen, jeder in seiner Stufe an seinem Ort${misplaced.length ? ' – ' + misplaced.slice(0, 3).join(' | ') : ''}`);
-    if (label === 'Werk') ok(wins.length >= 27, `Werk: Siegquote ${wins.length}/30 mit Heilen und Teilen, Dauer ${times[0]?.toFixed(0)}–${times[times.length - 1]?.toFixed(0)} s (Mitte ${times[Math.floor(times.length / 2)]?.toFixed(0)} s)`);
+    if (label === 'Werk') ok(wins.length >= 27, `Werk: Siegquote ${wins.length}/30 mit Heilen, Teilen und Spezial, Dauer ${times[0]?.toFixed(0)}–${times[times.length - 1]?.toFixed(0)} s (Mitte ${times[Math.floor(times.length / 2)]?.toFixed(0)} s)`);
     else console.log(`· Zufall: Siegquote ${wins.length}/30, Dauer der Siege ${times[0]?.toFixed(0) ?? '–'}–${times[times.length - 1]?.toFixed(0) ?? '–'} s`);
 
     // the encounters between stages: after each stage with after.on that can draw one exactly one (in order), none elsewhere
@@ -328,7 +347,8 @@ function play(set: EncounterSet, seed: number): Run {
     ok(!wrongMeet.length && met.length > 0, `${label}: ${met.length} Begegnungen, nach jeder Stufe mit „danach Begegnung“ genau eine, der Reihe nach (${[...kinds].map(([k, v]) => `${k} ${v}`).join(', ')})${wrongMeet.length ? ' – ' + wrongMeet.slice(0, 3).join(' | ') : ''}`);
     const encBad = runs.flatMap((q) => q.encBad);
     const mutants = runs.reduce((n, q) => n + q.mutants, 0), leaders = runs.reduce((n, q) => n + q.leaders, 0);
-    ok(!encBad.length && mutants > 0, `${label}: ${mutants} mutierte Gegner (${leaders} Anführer) – nur erlaubte Mutationen plus die der Art, eine je Platz, so viele wie verlangt${encBad.length ? ' – ' + encBad.slice(0, 3).join(' | ') : ''}`);
+    const setMutants = runs.reduce((n, q) => n + q.setMutants, 0);
+    ok(!encBad.length && mutants > 0, `${label}: ${mutants} mutierte Gegner (${leaders} Anführer, ${setMutants} Set-Mutanten) – nur erlaubte Mutationen plus die der Art, eine je Platz, so viele wie verlangt; Set-Mutanten tragen genau ein erlaubtes Set, höchstens einer je Begegnung${encBad.length ? ' – ' + encBad.slice(0, 3).join(' | ') : ''}`);
     const short = runs.flatMap((q, i) => q.met.filter((x, j) => (q.win || j < q.met.length - 1) && x.spawned !== x.n).map((x) => `Seed ${i + 1} ${x.id}: ${x.spawned}/${x.n}`));
     const count = runs.flatMap((q, i) => q.met.filter((x) => x.remaining !== x.expect).map((x) => `Seed ${i + 1} ${x.id}: Rest ${x.remaining} statt ${x.expect}`));
     const tally = runs.map((q, i) => (q.win && q.kills !== q.total ? `Seed ${i + 1}: ${q.kills} besiegt, ${q.total} gezählt` : '')).filter(Boolean);
@@ -443,7 +463,8 @@ const meshes = (b: Beetle) => { let n = 0; b.group.traverse((o) => { const m = o
   const sim = new Sim(7);
   ok(sim.stage === 0 && sim.stageCount === 3 && sim.stageName === 'Landung' && sim.total === FACTORY.maps.moosmond.stages.reduce((n, s) => n + stageSize(s), 0) + FACTORY.maps.moosmond.finale.swarm.length && sim.remaining === sim.total,
     `Lauf: Stufe 1 „${sim.stageName}“ von ${sim.stageCount}, ${sim.total} Gegner insgesamt, Rest ${sim.remaining}`);
-  ok(sim.enemies.every((e) => e.wave === sim.wave) && sim.enemies.length === stageSize(FACTORY.maps.moosmond.stages[0]), 'beim Start steht nur Stufe 1');
+  const first = sim.enemies.filter(e => !e.poi);
+  ok(first.every(e => e.wave === sim.wave && e.aggro) && first.length === stageSize(FACTORY.maps.moosmond.stages[0]) && sim.enemies.length === first.length + 1, 'beim Start steht Stufe 1 wach neben einem Ortswächter');
   const horst = sim.enemies.find((e) => e.unique)!;
   ok(!!horst && !horst.mini && horst.def !== SPECIES.zwick && horst.def.mods?.join() === 'hoerner,flink' && !SPECIES.zwick.mods && horst.r > SPECIES.zwick.r, `Wächter ${horst?.unique?.name}: eigene Werte-Kopie (Mutationen ${horst?.def.mods?.join(', ')}), kein Helfer, die Art bleibt unverändert`);
   // stage 2: the panzer guardian, its parts on the 3D beetle (stage 1 and the encounter after it beaten by hand)
@@ -455,7 +476,7 @@ const meshes = (b: Beetle) => { let n = 0; b.group.traverse((o) => { const m = o
   const spawned = sim.events.splice(0).filter((q) => q.e === 'spawn').length;
   const paule = sim.enemies.find((e) => e.unique?.id === 'plattfuss-paule')!;
   ok(spawned === stageSize(FACTORY.maps.moosmond.stages[1]) && !!paule, `Stufe 2 bricht aus dem Boden: ${spawned} Gegner mit „spawn“, darunter ${paule?.unique?.name}`);
-  ok(Math.hypot(paule.x - -4.6, paule.z - -5.3) < 1.3 && !paule.aggro, `${paule.unique!.name} wartet an seinem Ort am Teich (${paule.x.toFixed(1)}, ${paule.z.toFixed(1)})`);
+  ok(Math.hypot(paule.hx - weit(-4.6), paule.hz - weit(-5.3)) < 1.3 && paule.aggro && Math.hypot(paule.x - paule.hx, paule.z - paule.hz) > 0.5, `${paule.unique!.name} jagt vom Teich aus sofort (${paule.x.toFixed(1)}, ${paule.z.toFixed(1)})`);
   const plainPanzer = new Sim(7, { set: (() => { const s = factorySet(); s.maps.moosmond.stages = [{ id: 'p', name: 'p', groups: [{ x: 8, z: -2, list: ['panzer'], level: 2 }], guardians: [], after: { on: false, pool: [] } }]; return s; })() }).enemies[0];
   const pb = new Beetle(paule), nb = new Beetle(plainPanzer);
   pb.update(1 / 60, paule, 0); nb.update(1 / 60, plainPanzer, 0);
@@ -495,14 +516,15 @@ const meshes = (b: Beetle) => { let n = 0; b.group.traverse((o) => { const m = o
   const pan = sim.enemies.find((e) => !e.unique)!, grd = sim.enemies.find((e) => e.unique)!;
   const hold = () => { b.x = LANDING.x; b.z = LANDING.z; b.cds.tackle = 1e9; };
   let t = 0, warped = false, awakeAt = 0;
+  ok(pan.aggro && grd.aggro, 'Gegner und Stufenwächter sind schon beim Start wach');
   const fx = pan.x, fz = pan.z;
   while (t < SAFETY.warp + 2) {
-    hold(); if (!warped) { pan.x = fx; pan.z = fz; }
+    hold(); grd.x = grd.hx; grd.z = grd.hz; if (!warped) { pan.x = fx; pan.z = fz; }
     sim.step(1 / 60); t += 1 / 60;
     if (pan.aggro && !awakeAt) awakeAt = t;
     for (const ev of sim.events.splice(0)) if (ev.e === 'warp' && ev.id === pan.id) warped = true;
   }
-  ok(awakeAt > SAFETY.wake - 0.5 && awakeAt < SAFETY.wake + 0.5 && !grd.aggro, `Sicherheits-Zeit: nach ${awakeAt.toFixed(1)} s ohne Kampf kommt der Gegner selbst, der Wächter wartet noch`);
+  ok(awakeAt === 1 / 60 && grd.aggro && Math.hypot(grd.x - grd.hx, grd.z - grd.hz) < 0.1, `Beide wachen sofort, nur der feststeckende normale Gegner wird zuerst versetzt`);
   ok(warped && Math.hypot(pan.x - b.x, pan.z - b.z) < SAFETY.spot + 1.5, `steckt er fest, wird er nach ${SAFETY.warp} s auf freien Boden beim Blob gesetzt (Abstand ${Math.hypot(pan.x - b.x, pan.z - b.z).toFixed(1)})`);
   pan.alive = false;
   for (let i = 0; i < 60; i++) { hold(); sim.step(1 / 60); }
@@ -528,6 +550,7 @@ const meshes = (b: Beetle) => { let n = 0; b.group.traverse((o) => { const m = o
   };
   /** stage 1 beaten by hand, then wait until every enemy of the encounter is out of the ground (the blob untouchable and not striking) */
   const toEncounter = (sim: Sim) => {
+    sim.events.length = 0; // Ab jetzt nur die Begegnung messen
     for (const e of sim.enemies) e.alive = false;
     const b = sim.main; b.hp = b.max = 1e6;
     let n = -1;
@@ -617,7 +640,8 @@ const meshes = (b: Beetle) => { let n = 0; b.group.traverse((o) => { const m = o
   // split, level-up and encore while the encounter comes out of the ground: all of it comes, it ends, the run is won
   {
     const leader = copyOf(FACTORY.encounters.find((e) => e.guardian)!.guardian);
-    const sim = new Sim(4, { set: tiny({ enemies: [{ sp: 'zwick', n: 3, level: 1 }, { sp: 'falter', n: 2, level: 1 }], mutations: ['hoerner', 'flink', 'augen'], perEnemy: 2, guardian: leader }) });
+    // Gespräch 10: Teilen ist im Werk aus – helpBlob() schaltet es an
+    const sim = new Sim(4, { blob: helpBlob(), set: tiny({ enemies: [{ sp: 'zwick', n: 3, level: 1 }, { sp: 'falter', n: 2, level: 1 }], mutations: ['hoerner', 'flink', 'augen'], perEnemy: 2, guardian: leader }) });
     for (const e of sim.enemies) e.alive = false;
     sim.main.hp = sim.main.max = 5000;
     let n = 0, wave = -1, came = 0, ended = false, stage2 = false, lead = '', split = false, encore = false;
@@ -637,7 +661,7 @@ const meshes = (b: Beetle) => { let n = 0; b.group.traverse((o) => { const m = o
       }
       if (sim.pending > 0 && !sim.encore) { const o = sim.offers()[0]; sim.choose(o); sim.startEncore(o.kind === 'wert' ? 'tackle' : o.part); }
     }
-    ok(split && encore && n === 6 && came === n && lead === leader!.name && ended && stage2 && sim.over === 'win' && sim.total === total0 + n && sim.kills === sim.total - 1,
+    ok(split && encore && n === 6 && came === n && lead === leader!.name && ended && stage2 && sim.over === 'win' && sim.total === total0 + n && sim.kills - sim.poiKills === sim.total - 1,
       `Teilung, Level-up und Zugabe mitten im Auftauchen: alle ${came}/${n} kommen (mit ${lead}), Begegnung endet, Stufe 2, Sieg (${sim.kills}/${sim.total} besiegt, einer von Hand)`);
   }
 }

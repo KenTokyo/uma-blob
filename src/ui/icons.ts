@@ -1,12 +1,16 @@
 /** Own pictograms with volume (gradient bodies, dark contour, a glint), and little 3D portraits of parts and prey. */
 import * as THREE from 'three';
-import { makeClaw, makeFeeler, makeGland, makeShell, makeWing, partMaterial } from '../creatures/parts.ts';
+import { frameBlob } from './blobkamera.ts';
+import { makeClaw, makeDornenpanzer, makeFeeler, makeGland, makeKlettfuesse, makePlatzkapsel, makeRammfaust, makeShell, makeSpiegelhaut, makeSprungfuesse, makeStachelruecken, makeStirnauge, makeWing, partMaterial } from '../creatures/parts.ts';
 import { Beetle } from '../creatures/beetles.ts';
 import { BlobView } from '../creatures/blob.ts';
 import { SHARED } from '../gfx/shared.ts';
-import { BASE_SPECIES, type PartId, type Species } from '../game/data.ts';
+import { BASE_SPECIES, PARTS, type PartId, type Species } from '../game/data.ts';
+import { NEUE_ARTEFAKTE } from '../game/erweiterungDaten.ts';
 import { farbeFor } from '../game/aliens.ts';
 import type { Enemy, Fighter } from '../game/sim.ts';
+import { HERO_IDS, type HeroId } from '../game/helden.ts';
+import { factoryBlob } from '../game/blobprofile.ts';
 
 let uid = 0;
 /** one pictogram: a gradient body with a dark contour (also used by the lobby's symbols, src/ui/lobbyicons.ts) */
@@ -18,7 +22,7 @@ export const glint = (d: string) => `<path d="${d}" fill="none" stroke="#fff" st
 
 const heart = 'M24 41C10 32 5 25 5 17.5 5 11.5 9.5 7 15 7c4 0 7.2 2.2 9 5.4C25.800 9.200 29 7 33 7c5.500 0 10 4.500 10 10.500C43 25 38 32 24 41Z';
 
-export const ICON = {
+const ICON_BASIS = {
   gear: () => svg('#fff3e2', '#e7b9d8', '<path d="M20.500 5h7l1.2 5.300 3.6 1.500 4.600-2.900 4.900 4.900-2.900 4.600 1.500 3.600 5.300 1.2v7l-5.300 1.200-1.500 3.600 2.900 4.600-4.900 4.900-4.600-2.900-3.600 1.500-1.200 5.300h-7l-1.200-5.300-3.600-1.500-4.600 2.900-4.900-4.900 2.900-4.600-1.500-3.600L3.800 30.200v-7L9.100 22l1.5-3.600-2.9-4.6 4.9-4.900 4.6 2.9 3.600-1.500Z" transform="translate(0 -1.8)"/><circle cx="24" cy="24.800" r="6.5" fill="#6b3a78"/>'),
   helix: () => svg('#ffb0d2', '#ff4f8e', '<path d="M14 4c0 13 20 14 20 20S14 31 14 44M34 4c0 13-20 14-20 20s20 7 20 20" fill="none" stroke="#2a0c38" stroke-width="10"/><path d="M14 4c0 13 20 14 20 20S14 31 14 44M34 4c0 13-20 14-20 20s20 7 20 20" fill="none" stroke="#ff7ab0" stroke-width="5.5"/><path d="M17 11h14M20 17h8M20 31h8M17 37h14" stroke="#ffe6f0" fill="none" stroke-width="3"/>'),
   sprout: () => svg('#d8ff8a', '#4fbf4a', '<path d="M24 44V24" fill="none" stroke-width="5"/><path d="M23 26C9 28 5 18 6 9c12-1 19 5 17 17ZM25 22c0-12 7-18 18-16 0 12-7 19-18 16Z"/>', glint('M11 14c2 4 5 6 8 7M31 15c2-3 4-4 7-4')),
@@ -45,8 +49,16 @@ export const ICON = {
   krit: () => ICON.crit(),
 };
 
+/** die Holo-Zeichen; für die 20 neuen Artefakte gibt es je ein farbiges Ringzeichen (Gespräch 2) */
+export const ICON = ICON_BASIS as typeof ICON_BASIS & Record<string, () => string>;
+for (const [id, a] of Object.entries(NEUE_ARTEFAKTE)) ICON[id] = () => svg(a.colour, '#3a1640', '<circle cx="24" cy="24" r="15" fill="none" stroke-width="5"/><circle cx="24" cy="24" r="6"/>', glint('M14 17c3-4 7-6 11-6'));
+
 export interface Portraits {
   part: Record<PartId, string>; species: Record<Species, string>; hero: string; heroWith(parts: Map<PartId, number>): string;
+  /** Runde 4: der Held im eigenen Look mit seinen sichtbaren Mutationen (für Porträt und Charakterinventar); gecacht */
+  heroLook?: (hero: HeroId, parts: Map<PartId, number>) => string;
+  /** the chosen playable blob in its own colours and shape (for the lobby profile) */
+  heroes?: Partial<Record<HeroId, string>>;
   /** the picture of a species with the changes of the alien workshop on it (at factory size, shown in the workshop only) */
   /** `style`: the Nippelzwicker's variant choice and colour choice (step 3); "gemischt" shows the standard look */
   speciesWith(sp: Species, mods: readonly string[] | undefined, flies: boolean, style?: { variant?: string; farbe?: string }): string;
@@ -61,22 +73,27 @@ function studio(renderer: THREE.WebGLRenderer) {
   canvas.width = canvas.height = SIZE;
   const ctx = canvas.getContext('2d')!;
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 100);
-  const shoot = (object: THREE.Object3D, yaw: number, pitch: number, fit = 1) => {
+  const shoot = (object: THREE.Object3D, yaw: number, pitch: number, fit = 1, visualBox?: THREE.Box3) => {
     const scene = new THREE.Scene();
     scene.add(object);
-    object.updateMatrixWorld(true);
+    const direction = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     const box = new THREE.Box3();
-    object.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh || !m.visible || !m.layers.test(camera.layers)) return;
-      m.geometry.computeBoundingBox();
-      box.union(m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld));
-    });
-    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
-    const r = Math.max(s.x, s.y, s.z) * 0.5 * fit;
-    const d = (r / Math.tan((camera.fov * Math.PI) / 360)) * 1.12;
-    camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(d).add(c);
-    camera.lookAt(c);
+    if (visualBox) {
+      frameBlob(camera, visualBox, direction);
+    } else {
+      object.updateMatrixWorld(true);
+      object.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh || !m.visible || !m.layers.test(camera.layers)) return;
+        m.geometry.computeBoundingBox();
+        box.union(m.geometry.boundingBox!.clone().applyMatrix4(m.matrixWorld));
+      });
+      const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+      const r = Math.max(s.x, s.y, s.z) * 0.5 * fit;
+      const d = (r / Math.tan((camera.fov * Math.PI) / 360)) * 1.12;
+      camera.position.copy(direction).multiplyScalar(d).add(c);
+      camera.lookAt(c);
+    }
     renderer.setRenderTarget(target);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
@@ -93,16 +110,16 @@ function studio(renderer: THREE.WebGLRenderer) {
   return { shoot, done };
 }
 
-function blobShot(shoot: ReturnType<typeof studio>['shoot'], parts: Map<PartId, number>) {
-  const blob = new BlobView();
+function blobShot(shoot: ReturnType<typeof studio>['shoot'], parts: Map<PartId, number>, hero: HeroId | null = null) {
+  const blob = hero ? new BlobView(factoryBlob(), hero) : new BlobView();
   blob.setParts(parts);
   const fake = { x: 0, z: 0, r: 0.72, yaw: 0, hp: 1, max: 1, body: null, overlays: [] } as unknown as Fighter;
   for (let i = 0; i < 45; i++) blob.update(1 / 30, fake, false, null, 0);
-  return shoot(blob.group, 0.35, 0.36, 1.08);
+  return shoot(blob.group, 0.35, 0.36, 1, blob.visualBox());
 }
 
 /** how close the picture of a kind is (the Nippelzwicker's long arms would make its head tiny: its arms may touch the edge) */
-const FIT: Record<Species, number> = { zwick: 0.86, falter: 0.86, panzer: 0.86, spucker: 0.86, heiler: 0.86, nippel: 0.74 };
+const FIT: Record<Species, number> = Object.fromEntries(Object.keys(BASE_SPECIES).map((sp) => [sp, sp === 'nippel' ? 0.74 : 0.86])) as Record<Species, number>;
 
 /** render each part and each kind once into a small picture */
 export function portraits(renderer: THREE.WebGLRenderer): Portraits {
@@ -129,17 +146,35 @@ export function portraits(renderer: THREE.WebGLRenderer): Portraits {
   const shell = makeShell(mat, 2);
   const gland = makeGland(mat);
 
-  const part: Record<PartId, string> = {
+  const part = {
     tackle: '',
     schere: shoot(claws, 0.15, 0.75, 0.9),
     fluegel: shoot(wings, 0, 0.05, 0.92),
     panzer: shoot(shell, 0.7, 0.55, 0.88),
     sporen: shoot(gland, 0.75, 0.25, 0.95),
     fuehler: shoot(feelers, 0.15, 0.15, 0.95),
-  };
+    // Auftrag 004: pictures of the new mutations (own model each)
+    stirnauge: shoot(makeStirnauge(mat), 0.28, 0.16, 0.95),
+    dornenpanzer: shoot(makeDornenpanzer(mat, 3), 0.35, 0.42, 0.88),
+    spiegelhaut: shoot(makeSpiegelhaut(mat, 3), Math.PI + 0.22, 0.34, 0.92),
+    rammfaust: shoot(makeRammfaust(mat, 3), 0.55, 0.24, 0.92),
+    stachelruecken: shoot(makeStachelruecken(mat, 3), Math.PI + 0.28, 0.28, 0.9),
+    klettfuesse: shoot(makeKlettfuesse(mat, 3), 0.3, 0.34, 0.95),
+    sprungfuesse: shoot(makeSprungfuesse(mat, 3), 0.32, 0.22, 0.92),
+    platzkapsel: shoot(makePlatzkapsel(mat, 3), 0.48, 0.3, 0.92),
+  } as Record<PartId, string>;
+  part.schimmerfluegel = part.fluegel; part.schimmerbeine = part.klettfuesse; part.schimmerfuehler = part.fuehler;
+  // Gespräch 2: die 50 neuen Mutationen zeigen das Bild ihres geliehenen Verhaltens (passiv: Stirnauge)
+  for (const id of Object.keys(PARTS) as PartId[]) {
+    if (part[id]) continue;
+    const art = PARTS[id].art;
+    part[id] = art && art !== 'passiv' && part[art as PartId] ? part[art as PartId] : part.stirnauge;
+  }
 
   const hero = blobShot(shoot, new Map());
   part.tackle = hero;
+  const heroes = {} as Record<HeroId, string>;
+  for (const id of HERO_IDS) heroes[id] = blobShot(shoot, new Map(), id);
 
   const species = {} as Record<Species, string>;
   for (const sp of Object.keys(BASE_SPECIES) as Species[]) {
@@ -157,6 +192,21 @@ export function portraits(renderer: THREE.WebGLRenderer): Portraits {
     const url = blobShot(s.shoot, parts);
     s.done();
     SHARED.uTime.value = t;
+    return url;
+  };
+  // Runde 4: ein Held mit seinen Mutationen (Porträt unten links, großes Bild im Charakterinventar) – nach Look/Mutationen gecacht
+  const heldBilder = new Map<string, string>();
+  const heroLook = (hero: HeroId, parts: Map<PartId, number>) => {
+    const key = `${hero}|${[...parts].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([p, l]) => `${p}${l}`).join(',')}`;
+    let url = heldBilder.get(key);
+    if (!url) {
+      const s = studio(renderer), t = SHARED.uTime.value;
+      url = blobShot(s.shoot, parts, hero);
+      s.done();
+      SHARED.uTime.value = t;
+      if (heldBilder.size > 36) heldBilder.delete(heldBilder.keys().next().value!);
+      heldBilder.set(key, url);
+    }
     return url;
   };
   // the workshop's pictures: one small shot per look, kept for the next time (a few hundred bytes of key, a few KB of picture)
@@ -183,5 +233,5 @@ export function portraits(renderer: THREE.WebGLRenderer): Portraits {
     }
     return url;
   };
-  return { part, species, hero, heroWith, speciesWith };
+  return { part, species, hero, heroWith, heroLook, heroes, speciesWith };
 }

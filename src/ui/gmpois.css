@@ -1,0 +1,27 @@
+.gm-pois .poi-grid {
+  display: grid;
+  gap: 1.2em;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+.gm-pois .poi-block { padding: 1.2em; }
+.gm-pois .poi-card { padding: 0.4em 1em 1em; }
+.gm-pois .poi-card .gb-head { width: 100%; padding-inline: 0.4em; }
+.gm-pois .poi-card .gb-htxt b { color: color-mix(in srgb, var(--c) 42%, white); }
+.gm-pois .gb-ask { flex: 1 0 100%; }
+.gm-pois .gb-tools-row { align-items: center; justify-content: space-between; }
+.gm-pois button, .gm-pois input, .gm-pois .rg-bahn { min-height: 44px; min-width: 44px; }
+.gm-pois .gb-input, .gm-pois .rg-feld { font-size: max(16px, 1.6em); }
+.gm-pois .gb-input { background: rgba(105, 70, 150, 0.28); }
+.gm-pois .gb-map { max-width: 32em; }
+.gm-pois .gb-m-met { fill: #ffa660; }
+.poi-point { fill: #fff; stroke: #421d61; stroke-width: 0.38; }
+.poi-aggro { fill: #ffd35a25; stroke: #ffd35a; stroke-width: 0.28; }
+.poi-leash { fill: none; stroke: #80ebff; stroke-width: 0.32; stroke-dasharray: 0.85 0.65; }
+.gm-pois .gb-hint b:first-child { color: #ffd35a; }
+.gm-pois .gb-hint b:last-child { color: #80ebff; }
+.poi-arrows { display: grid; gap: 0.4em; grid-template-columns: repeat(4, 1fr); }
+.poi-arrows .gb-btn { font-size: 1.8em; padding: 0; }
+@media (min-width: 760px) {
+  .gm-pois .poi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -1,0 +1,58 @@
+/* GM-Seite „Erfahrung & Levelkurve“ (Gespräch 14) auf gm.css/gmbegegnungen.css/gmseite.css: nur, was dort fehlt. */
+.overlay.gm-beg .gme-box { display: flex; flex-direction: column; gap: 0.85em; padding: 1.1em 1.1em 1.3em; min-width: 0; }
+.gme-box h4 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.75em; line-height: 1.1; color: #e2ccff; text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
+.gme-box h4 small { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 0.62em; opacity: 0.75; }
+.gme-box h5 { font-size: 1.2em; font-weight: 700; color: #c8b0ff; margin-top: 0.2em; }
+.gme-regler-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(25em, 100%), 1fr)); gap: 1em 1.4em; min-width: 0; }
+.gme-feld-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); gap: 0.6em 0.9em; min-width: 0; }
+.gme-field, .gme-kfield, .gme-inline { display: flex; flex-direction: column; gap: 0.25em; min-width: 0; font-size: 1.05em; font-weight: 600; color: #dcd4f4; }
+.gme-kfield { font-size: 1em; }
+.gme-num { width: 100%; min-width: 0; }
+.gme-table-wrap { overflow-x: auto; max-width: 100%; border-radius: 1em; }
+.gme-table { width: 100%; border-collapse: collapse; font-size: 1.08em; min-width: 44em; }
+.gme-table th, .gme-table td { padding: 0.45em 0.6em; text-align: left; border-bottom: 1px solid rgba(200, 160, 255, 0.18); white-space: nowrap; }
+.gme-table th { font-weight: 700; color: #e2ccff; background: rgba(20, 8, 40, 0.55); }
+.gme-table td small { display: block; opacity: 0.75; font-size: 0.85em; }
+.gme-station-table td:nth-child(9) { white-space: normal; min-width: 16em; }
+.gme-uma-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22em, 100%), 1fr)); gap: 0.55em; min-width: 0; }
+.gme-uma { display: flex; align-items: center; gap: 0.5em; padding: 0.5em 0.6em; border-radius: 1em; background: rgba(20, 8, 40, 0.4); border: 1px solid rgba(200, 160, 255, 0.22); min-width: 0; }
+.gme-uma.own { border-color: rgba(255, 211, 90, 0.6); }
+.gme-uma-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.gme-uma-txt b { font-size: 1.1em; overflow-wrap: anywhere; }
+.gme-uma-txt small { font-size: 0.88em; opacity: 0.78; overflow-wrap: anywhere; }
+.gme-uma .gme-num { width: 5.2em; flex: none; }
+.gme-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45em; min-width: 0; }
+.gme-label { font-size: 1.05em; font-weight: 700; color: #c8b0ff; }
+.gme-chips { display: flex; flex-wrap: wrap; gap: 0.35em; min-width: 0; }
+.gme-chips .gb-opt { min-height: 3.2em; padding: 0.25em 0.7em; font-size: 1.02em; }
+.gme-btn { min-height: 3.2em; font-size: 1.02em; }
+.gme-mini { min-height: 2.8em; padding: 0.2em 0.65em; font-size: 0.98em; }
+.gme-apply { color: #102a24; border-color: #dffff6; background: linear-gradient(180deg, #b0ffe6, #4fd6b0); font-weight: 700; }
+.gme-danger { color: #ffd0dc; border-color: rgba(255, 140, 170, 0.6); background: rgba(255, 90, 140, 0.08); }
+.gme-on { color: #ffe9a8; border-color: rgba(255, 211, 90, 0.7); }
+.gme-waves { display: flex; flex-direction: column; gap: 0.8em; min-width: 0; }
+.gme-wave { display: flex; flex-direction: column; gap: 0.65em; padding: 0.85em; border-radius: 1.2em; background: rgba(20, 8, 40, 0.38); border: 1px solid rgba(200, 160, 255, 0.28); min-width: 0; }
+.gme-wave-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5em; align-items: center; }
+.gme-wave-head > div:first-child { flex: 1 1 14em; min-width: 0; display: flex; flex-direction: column; }
+.gme-wave-head b { font-size: 1.25em; color: #e2ccff; }
+.gme-wave-head small { font-size: 0.95em; opacity: 0.82; overflow-wrap: anywhere; }
+.gme-wave-settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12em, 100%), 1fr)); gap: 0.55em; align-items: end; }
+.gme-vorlage-wahl { grid-column: 1 / -1; min-width: 0; }
+.gme-foes { display: flex; flex-direction: column; gap: 0.5em; min-width: 0; }
+.gme-foe { padding: 0.6em; border-radius: 0.9em; background: rgba(8, 2, 20, 0.35); border: 1px solid rgba(200, 160, 255, 0.18); min-width: 0; }
+.gme-foe-top { display: flex; align-items: center; gap: 0.4em; flex-wrap: wrap; margin-bottom: 0.4em; }
+.gme-foe-top b { margin-right: auto; font-size: 1.05em; color: #c8b0ff; }
+.gme-foe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13em, 100%), 1fr)); gap: 0.5em; align-items: end; min-width: 0; }
+.gme-select { display: flex; flex-direction: column; gap: 0.25em; min-width: 0; font-size: 1em; font-weight: 600; color: #dcd4f4; }
+.gme-select > span { font-size: 0.95em; }
+.gme-vorschlag { display: flex; flex-direction: column; gap: 0.5em; padding: 0.8em; border-radius: 1em; background: rgba(122, 255, 216, 0.08); border: 1px solid rgba(122, 255, 216, 0.45); min-width: 0; }
+.gme-vlist { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 0.25em; font-size: 1.02em; }
+.gme-warn { padding: 0.5em 0.7em; border-radius: 0.8em; font-size: 1.05em; font-weight: 600; color: #ffe0a8; background: rgba(255, 180, 90, 0.1); border: 1px solid rgba(255, 180, 90, 0.5); }
+.gme-vorlagen { display: flex; flex-wrap: wrap; gap: 0.35em; align-items: center; font-size: 1.02em; }
+.gme-chip { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.15em 0.55em; border-radius: 999px; background: rgba(20, 8, 40, 0.5); border: 1px solid rgba(200, 160, 255, 0.35); }
+.gme-x { border: 0; background: transparent; color: #ffd0dc; font-size: 1.1em; cursor: pointer; padding: 0 0.2em; }
+.gme-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(10em, 100%), 1fr)); gap: 0.55em; }
+.gme-summary > div { display: flex; flex-direction: column; gap: 0.15em; padding: 0.55em 0.7em; border-radius: 0.9em; background: rgba(20, 8, 40, 0.45); border: 1px solid rgba(200, 160, 255, 0.22); }
+.gme-summary small { font-size: 0.9em; opacity: 0.78; }
+.gme-summary b { font-size: 1.3em; color: #e2ccff; }
+.gme-toggle-row { display: flex; flex-wrap: wrap; gap: 0.6em; }

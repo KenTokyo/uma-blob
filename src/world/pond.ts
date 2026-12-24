@@ -1,10 +1,35 @@
-/** The glassy teal pond with something swimming in it. */
+/** The glassy teal pond with something swimming in it.
+ * Gespräch 8, Schritt 2: `relayout()` rebuilds the water for the live POND and hides the whole pond when the level has none (`HAS_POND`);
+ * then leap / ripple / update do nothing visible and never throw. */
 import * as THREE from 'three';
 import { TAU } from '../core/math.ts';
 import { at, ball, Builder, mixCol, tube } from '../gfx/builder.ts';
 import { litMaterial } from '../gfx/materials.ts';
 import { NOISE_GLSL, SHARED } from '../gfx/shared.ts';
-import { POND, pondRadius } from '../game/layout.ts';
+import { HAS_POND, POND, pondRadius } from '../game/layout.ts';
+import { setWasser, WASSER_ALT, wasserUniforms, type WasserLook } from './water.ts';
+
+/** the water's disc round the live POND */
+function pondGeo() {
+  const RING = 14, SIDE = 72;
+  const pos: number[] = [], q: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= RING; i++) for (let j = 0; j <= SIDE; j++) {
+    const a = (j / SIDE) * TAU, k = i / RING, r = pondRadius(a) * 1.02 * k;
+    pos.push(POND.x + Math.cos(a) * r, -0.17, POND.z + Math.sin(a) * r);
+    q.push(k);
+  }
+  for (let i = 0; i < RING; i++) for (let j = 0; j < SIDE; j++) {
+    const a = i * (SIDE + 1) + j, b = a + SIDE + 1;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 1));
+  geo.setIndex(idx);
+  return geo;
+}
+/** the line of the light window across the glass (as the shader text had it before: two decimals) */
+const streakOf = () => Number((POND.x - POND.z * 0.45 - 1.1).toFixed(2));
 
 const VS = /* glsl */ `
 attribute float aQ;
@@ -19,7 +44,11 @@ const FS = /* glsl */ `
 precision highp float;
 uniform float uTime;
 uniform vec3 uLight;
+// the theme's water (src/world/themen/index.ts WasserLook): shallow, deep, sky low / high, light on the bed, foam, how clear (0–1)
+uniform vec3 uFlach, uTief, uHimmelA, uHimmelB, uLichtW, uSchaum;
+uniform float uKlar;
 uniform vec4 uRipple[8];
+uniform float uStreak;
 varying vec3 vW;
 varying float vQ;
 ${NOISE_GLSL}
@@ -46,25 +75,25 @@ void main() {
   vec3 V = normalize(cameraPosition - vW);
   float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
   float deep = 1.0 - smoothstep(0.35, 1.0, vQ);
-  vec3 tint = mix(vec3(0.16, 0.82, 0.74), vec3(0.015, 0.20, 0.38), deep);
+  vec3 tint = mix(uFlach, uTief, deep);
   vec3 R = reflect(-V, N);
-  vec3 sky = mix(vec3(0.60, 0.36, 0.78), vec3(0.70, 0.95, 1.0), clamp(R.z * -0.9 + 0.35, 0.0, 1.0));
+  vec3 sky = mix(uHimmelA, uHimmelB, clamp(R.z * -0.9 + 0.35, 0.0, 1.0));
   vec3 c = mix(tint, sky, fr * 1.3);
-  float alpha = mix(0.34, 0.78, deep) + fr * 0.5;
+  float alpha = mix(mix(0.34, 0.18, uKlar), mix(0.78, 0.62, uKlar), deep) + fr * 0.5;
   // light playing on the shallows
   float ca = caustic(p * 1.6 + N.xz * 1.4) * (1.0 - deep * 0.8);
-  c += vec3(0.45, 1.0, 0.86) * ca * 0.42;
+  c += uLichtW * ca * 0.42;
   // sun glints and a soft window of light across the glass
   vec3 H = normalize(uLight + V);
   float spec = pow(max(dot(N, H), 0.0), 220.0);
   c += vec3(1.0, 0.98, 0.92) * spec * 2.6;
-  float streak = exp(-pow((p.x - p.y * 0.45 - ${(POND.x - POND.z * 0.45 - 1.1).toFixed(2)} + N.x * 1.5) / 0.28, 2.0)) * (1.0 - smoothstep(0.55, 0.9, vQ));
+  float streak = exp(-pow((p.x - p.y * 0.45 - uStreak + N.x * 1.5) / 0.28, 2.0)) * (1.0 - smoothstep(0.55, 0.9, vQ));
   c += vec3(0.75, 0.98, 1.0) * streak * 0.2;
   // foam kissing the shore
   float foam = smoothstep(0.9, 0.985, vQ + (vnoise(p * 6.0 + uTime * 0.8) - 0.5) * 0.12 + sin(uTime * 1.6) * 0.008);
-  c = mix(c, vec3(0.78, 1.0, 0.94), foam * 0.85);
+  c = mix(c, uSchaum, foam * 0.85);
   alpha = max(alpha, foam * 0.92);
-  c += vec3(0.7, 1.0, 0.95) * max(0.0, h - 1.25) * 0.22;
+  c += uSchaum * max(0.0, h - 1.25) * 0.22;
   alpha += spec;
   gl_FragColor = vec4(c, clamp(alpha, 0.0, 1.0));
 }`;
@@ -79,27 +108,14 @@ export class Pond {
   private tail: THREE.Mesh[] = [];
   private clock = 0;
   private lastRipple = 0;
+  private water: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
   constructor() {
-    const RING = 14, SIDE = 72;
-    const pos: number[] = [], q: number[] = [], idx: number[] = [];
-    for (let i = 0; i <= RING; i++) for (let j = 0; j <= SIDE; j++) {
-      const a = (j / SIDE) * TAU, k = i / RING, r = pondRadius(a) * 1.02 * k;
-      pos.push(POND.x + Math.cos(a) * r, -0.17, POND.z + Math.sin(a) * r);
-      q.push(k);
-    }
-    for (let i = 0; i < RING; i++) for (let j = 0; j < SIDE; j++) {
-      const a = i * (SIDE + 1) + j, b = a + SIDE + 1;
-      idx.push(a, a + 1, b, b, a + 1, b + 1);
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 1));
-    geo.setIndex(idx);
-    const mat = new THREE.ShaderMaterial({ uniforms: { ...SHARED, uRipple: { value: this.ripples } }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    const water = new THREE.Mesh(geo, mat);
+    const mat = new THREE.ShaderMaterial({ uniforms: { ...SHARED, uRipple: { value: this.ripples }, uStreak: { value: streakOf() }, ...wasserUniforms(WASSER_ALT) }, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const water = this.water = new THREE.Mesh(pondGeo(), mat);
     water.renderOrder = 2;
     this.group.add(water);
+    this.group.visible = HAS_POND;
 
     // the swimmer: a little glowing axolotl-like thing
     const lit = litMaterial();
@@ -138,9 +154,28 @@ export class Pond {
 
   get leaping() { return this.leapT >= 0; }
 
+  /** build the water for the level that plays now (the live POND); hidden when the level has no pond. Same object, hooks stay. */
+  relayout() {
+    const old = this.water.geometry;
+    this.water.geometry = pondGeo();
+    old.dispose();
+    this.water.material.uniforms.uStreak.value = streakOf();
+    for (const r of this.ripples) r.set(0, 0, -99, 0);
+    this.next = 0;
+    this.leapT = -1;
+    this.clock = 0;
+    this.lastRipple = 0;
+    this.swimmer.rotation.set(0, 0, 0);
+    this.group.visible = HAS_POND;
+    if (HAS_POND) this.update(0);
+  }
+
+  /** Gespräch 11: the planet theme's water (src/world/world.ts sets it on every build) */
+  setLook(w: WasserLook) { setWasser(this.water.material, w); }
+
   /** the swimmer shoots out of the water in a high arc */
   leap() {
-    if (this.leapT >= 0) return false;
+    if (!HAS_POND || this.leapT >= 0) return false;
     this.leapT = 0;
     this.from.copy(this.swimmer.position);
     this.to.set(POND.x * 2 - this.from.x, -0.45, POND.z * 2 - this.from.z);
@@ -155,6 +190,7 @@ export class Pond {
   }
 
   ripple(x: number, z: number, strength = 0.8) {
+    if (!HAS_POND) return;
     this.ripples[this.next].set(x, z, SHARED.uTime.value, strength);
     this.next = (this.next + 1) % this.ripples.length;
   }
@@ -166,6 +202,7 @@ export class Pond {
   }
 
   update(dt: number) {
+    if (!HAS_POND) return;
     if (this.leapT >= 0) { this.jump(dt); return; }
     this.clock += dt;
     this.swimmer.rotation.x = 0;

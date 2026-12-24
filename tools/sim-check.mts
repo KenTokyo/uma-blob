@@ -3,6 +3,7 @@
  * daze at a time, at most a small share of the fight). */
 import { FACTORY } from '../src/game/encounters.ts';
 import { HYPNO, Sim, VARIANT_NUMBERS } from '../src/game/sim.ts';
+import { helpBlob } from '../src/game/blobprofile.ts';
 
 const results: string[] = [];
 let failed = 0;
@@ -10,7 +11,8 @@ let failed = 0;
 const moos = FACTORY.maps.moosmond;
 const nippels = moos.stages.reduce((n, s) => n + s.groups.reduce((k, g) => k + g.list.filter((sp) => sp === 'nippel').length, 0) + s.guardians.filter((g) => g.sp === 'nippel').length, 0) + moos.finale.swarm.filter((sp) => sp === 'nippel').length;
 for (const [seed, helps] of [[7, false], [11, false], [3, true], [21, true], [42, true]] as const) {
-  const sim = new Sim(seed);
+  // Gespräch 10: „mit Hilfe“ = Heilen / Teilen über das GM-Blobprofil (im Werk aus) und die Spezialfähigkeit des Helden (UMA), sobald bereit
+  const sim = new Sim(seed, helps ? { blob: helpBlob() } : {});
   const dt = 1 / 60;
   let t = 0, minHp = 1, dazed = 0, longest = 0, stares = 0, dazes = 0, nipKills = 0, nipMore = 0, hypVariant = false;
   /** how long each blob has been dazed without a break (a lock is about ONE blob: split ones are dazed apart) */
@@ -46,6 +48,7 @@ for (const [seed, helps] of [[7, false], [11, false], [3, true], [21, true], [42
     minHp = Math.min(minHp, b.hp / b.max);
     if (helps && b.hp / b.max < 0.5) sim.heal();
     if (helps && sim.enemies.filter((e) => e.alive && e.aggro).length >= 3) sim.split();
+    if (helps && sim.specialReady) sim.useSpecial();
   }
   const dmg = Object.entries(sim.damage).map(([k, v]) => `${k}:${v}`).join(' ');
   const share = dazed / Math.max(1, sim.time);

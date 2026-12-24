@@ -22,6 +22,7 @@
  * - `mapOf(set, mapId)` – the map to play (unknown ids fall back to 'moosmond'); `stageSize(stage)` – how many enemies stand in a stage.
  * - `pickEncounter(set, mapId, stageIndex, rnd)` – the weighted draw after a stage (null when the stage has none or nothing can come).
  * - `rollMutations(enc, rnd)` – the random changes for ONE enemy of an encounter (at most one per slot).
+ * - `rollSetMutant(enc, n, rnd)` – Gespräch 5: which one of its `n` enemies wears a whole alien set (-1 = none; `setMutant` of the encounter).
  * - `mergeMods(speciesMods, extra)` – the changes an enemy wears: the species' own, a slot taken by `extra` replaced (slot order).
  * - `freeSpot(x, z, r?)` – the nearest walkable place (inside the level, off obstacles and meteors, not on the landing).
  * - `blankGuardian()`, `blankEncounter()`, `blankStage()`, `freshId(taken, prefix)` – new entries for the GM page.
@@ -30,9 +31,10 @@
 import { clamp, TAU } from '../core/math.ts';
 import { BASE_SPECIES, GROUPS, SWARM, type Species } from './data.ts';
 import { MODS, SLOT_IDS, hasVariants, modDef, type ModId, type SlotId, type VariantId } from './aliens.ts';
-import { HALF_X, HALF_Z, LANDING, METEORS, OBSTACLES } from './layout.ts';
+import { HALF_X, HALF_Z, isWater, LANDING, METEORS, OBSTACLES, weit } from './layout.ts';
+import { modFrei } from './freischalt.ts';
 
-export type Lvl = 1 | 2 | 3;
+export type Lvl = number;
 
 /** a group of enemies: members stand on a small circle round (x, z), all of the same level */
 export interface GroupDef { x: number; z: number; list: Species[]; level: Lvl }
@@ -71,7 +73,11 @@ export interface EncounterDef {
   perEnemy: number;
   /** an optional leader */
   guardian: LeaderDef | null;
+  /** Gespräch 5: rare set mutants – when `on`, with `chance` % (0 – 100) ONE of its enemies wears a whole alien set instead of single
+   * mutations (src/game/alienSets.ts; tougher, more reward, named "<Set>-<Art>"). `sets`: the set ids that may come (empty = every set). */
+  setMutant: SetMutantDef;
 }
+export interface SetMutantDef { on: boolean; chance: number; sets: string[] }
 
 export interface StageDef {
   id: string; name: string;
@@ -93,9 +99,11 @@ export interface EncounterSet { version: 1; maps: Record<string, MapDef>; encoun
 
 // ---------------------------------------------------------------- limits
 export const LIMITS = {
-  level: [1, 3], n: [1, 8], weight: [0, 100], perEnemy: [0, 3], mul: [0.25, 4],
+  level: [1, 10], n: [1, 8], weight: [0, 100], perEnemy: [0, 3], mul: [0.25, 4],
   maps: 8, stages: 8, groups: 12, groupSize: 8, guardians: 6, encounters: 24, encounterEnemies: 6, swarm: 16,
   name: 32, text: 120, id: 32,
+  /** Gespräch 5: a set mutant's chance in %, how many set ids an encounter may name */
+  setChance: [0, 100], setIds: 40,
 } as const;
 /** spots keep this far from the edge of the level, from the landing, and this much room round them */
 export const EDGE = 1.5;
@@ -125,7 +133,7 @@ const FACTORY_SET: EncounterSet = {
           guardians: [{
             // a first taste: a quick, horned pincer beetle guarding the time meteor
             id: 'hoernchen-horst', name: 'Hörnchen-Horst', text: 'Bewacht den Zeitmeteor und rennt dir entgegen',
-            sp: 'zwick', x: 10.2, z: 2.6, level: 1, mods: ['hoerner', 'flink'], variant: null,
+            sp: 'zwick', x: weit(10.2), z: weit(2.6), level: 1, mods: ['hoerner', 'flink'], variant: null,
             hpMul: 1.8, dmgMul: 1.1, sizeMul: 1.2, xpMul: 2.5,
           }],
           after: { on: true, pool: [] },
@@ -136,7 +144,7 @@ const FACTORY_SET: EncounterSet = {
           guardians: [{
             // big, tough, stands like a rock at the pond: hit him from the side, and mind the spikes
             id: 'plattfuss-paule', name: 'Plattfuß-Paule', text: 'Steht am Teich wie ein Fels – greif ihn von der Seite an',
-            sp: 'panzer', x: -4.6, z: -5.3, level: 2, mods: ['helm', 'stacheln', 'saugfuesse'], variant: null,
+            sp: 'panzer', x: weit(-4.6), z: weit(-5.3), level: 2, mods: ['helm', 'stacheln', 'saugfuesse'], variant: null,
             hpMul: 1.8, dmgMul: 1.2, sizeMul: 1.3, xpMul: 3,
           }],
           after: { on: true, pool: [] },
@@ -147,7 +155,7 @@ const FACTORY_SET: EncounterSet = {
           guardians: [{
             // the crowned Nippelzwicker in front of the giant caterpillar: hypnotic eyes and stare, little wings that make blows go wide
             id: 'kaiser-kringelblick', name: 'Kaiser Kringelblick', text: 'Thront vor der Riesenraupe – schau ihm nicht zu lange in die Augen',
-            sp: 'nippel', x: 3.6, z: -6.2, level: 3, mods: ['hypnoaugen', 'nippelbauch', 'zwickhand', 'fluegelchen', 'minifuesse', 'hypnoblick'], variant: 'elite',
+            sp: 'nippel', x: weit(3.6), z: weit(-6.2), level: 3, mods: ['hypnoaugen', 'nippelbauch', 'zwickhand', 'fluegelchen', 'minifuesse', 'hypnoblick'], variant: 'elite',
             hpMul: 1.5, dmgMul: 1.1, sizeMul: 1.25, xpMul: 2.5,
           }],
           after: { on: false, pool: [] },
@@ -162,15 +170,17 @@ const FACTORY_SET: EncounterSet = {
       on: true, weight: 30,
       enemies: [{ sp: 'zwick', n: 3, level: lv(2) }, { sp: 'falter', n: 2, level: lv(2) }],
       mutations: ['hoerner', 'sprung', 'flink'], perEnemy: 1, guardian: null,
+      setMutant: { on: true, chance: 10, sets: ['vroktok', 'zwuuk', 'kreesh'] },
     },
     {
-      id: 'giftnest', name: 'Giftnest', text: 'Spucker und Heilmaden – ihre Treffer vergiften',
+      id: 'giftnest', name: 'Giftnest', text: 'Trisdys und Gweeps – ihre Treffer vergiften',
       on: true, weight: 25,
       enemies: [{ sp: 'spucker', n: 2, level: lv(2) }, { sp: 'heiler', n: 1, level: lv(2) }],
       mutations: ['leucht', 'gift', 'saugnapf'], perEnemy: 1, guardian: null,
+      setMutant: { on: false, chance: 10, sets: ['mnum', 'gwobbler'] },
     },
     {
-      id: 'hypno-zirkel', name: 'Hypno-Zirkel', text: 'Selbst die Zwickkäfer starren dich hier an',
+      id: 'hypno-zirkel', name: 'Hypno-Zirkel', text: 'Selbst die Kebos starren dich hier an',
       on: true, weight: 20,
       enemies: [{ sp: 'nippel', n: 1, level: lv(2) }, { sp: 'zwick', n: 2, level: lv(2) }],
       mutations: ['hypnoaugen', 'hypnoblick'], perEnemy: 1,
@@ -178,12 +188,14 @@ const FACTORY_SET: EncounterSet = {
         id: 'spirella', name: 'Zirkelmeisterin Spirella', text: 'Ihre Wellen blenden alle Blobs in der Nähe',
         sp: 'nippel', level: 2, mods: [], variant: 'hypnose', hpMul: 1.4, dmgMul: 1, sizeMul: 1.1, xpMul: 2,
       },
+      setMutant: { on: true, chance: 12, sets: ['uizuzu', 'ghade'] },
     },
     {
       id: 'panzerkolonne', name: 'Panzerkolonne', text: 'Dick gepanzert und kaum zu schieben',
       on: true, weight: 20,
       enemies: [{ sp: 'panzer', n: 2, level: lv(2) }, { sp: 'zwick', n: 2, level: lv(2) }],
       mutations: ['helm', 'dickhaut', 'platten'], perEnemy: 1, guardian: null,
+      setMutant: { on: true, chance: 10, sets: ['brutluk', 'dromp'] },
     },
   ],
 };
@@ -205,6 +217,8 @@ export function isFree(x: number, z: number, r = SPOT_R): boolean {
   if (Math.hypot(x - LANDING.x, z - LANDING.z) < LANDING_GAP) return false;
   for (const o of OBSTACLES) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return false;
   for (const m of METEORS) if (Math.hypot(x - m.x, z - m.z) < METEOR_R + r) return false;
+  // Gespräch 8: a map's water cells (none on the factory level)
+  if (isWater(x, z) || isWater(x + r, z) || isWater(x - r, z) || isWater(x, z + r) || isWater(x, z - r)) return false;
   return true;
 }
 /** the nearest free place: inside the level, off obstacles (the pond too), meteors and the landing. A free place is kept as it is. */
@@ -366,6 +380,20 @@ function cleanMap(raw: unknown, id: string, guards: Set<string>): MapDef | null 
   };
 }
 
+/** what a new encounter (or an old save without it) has: off, 10 %, every set */
+export const SET_MUTANT_OFF: Readonly<SetMutantDef> = Object.freeze({ on: false, chance: 10, sets: Object.freeze([]) as unknown as string[] });
+/** set ids as ids (a–z, 0–9, - and _), each once, at most `LIMITS.setIds`; whether such a set exists is asked when one spawns (own sets come
+ * from the workshop's storage) */
+function cleanSetMutant(v: unknown, def: Readonly<SetMutantDef> = SET_MUTANT_OFF): SetMutantDef {
+  const o = obj(v) ? v : {};
+  const list = arr(o.sets);
+  return {
+    on: typeof o.on === 'boolean' ? o.on : def.on,
+    chance: num(o.chance, LIMITS.setChance[0], LIMITS.setChance[1], def.chance, true),
+    sets: list ? [...new Set(list.map(cleanId).filter(Boolean))].slice(0, LIMITS.setIds) : [...def.sets],
+  };
+}
+
 function cleanEncounter(raw: unknown, ids: Set<string>, leaders: Set<string>): EncounterDef | null {
   if (!obj(raw)) return null;
   const fac = FACTORY.encounters.find((e) => e.id === cleanId(raw.id)) as EncounterDef | undefined;
@@ -385,6 +413,7 @@ function cleanEncounter(raw: unknown, ids: Set<string>, leaders: Set<string>): E
     mutations: cleanMutations(raw.mutations, fac?.mutations ?? []),
     perEnemy: num(raw.perEnemy, LIMITS.perEnemy[0], LIMITS.perEnemy[1], fac?.perEnemy ?? 1, true),
     guardian: cleanLeader(leaderRaw, fac?.guardian ?? undefined, leaders),
+    setMutant: cleanSetMutant(raw.setMutant, fac?.setMutant),
   };
 }
 
@@ -450,7 +479,8 @@ export function pickEncounter(set: EncounterSet, mapId: string, stageIndex: numb
 
 /** the random changes for one enemy of `enc`: `perEnemy` of the allowed ones, at most one per slot (fewer if the list runs out) */
 export function rollMutations(enc: Pick<EncounterDef, 'mutations' | 'perEnemy'>, rnd: () => number): ModId[] {
-  const bag = cleanMutations(enc.mutations, []);
+  // only the mutations the player has unlocked (src/game/freischalt.ts; the factory: all of them, so nothing changes)
+  const bag = cleanMutations(enc.mutations, []).filter(modFrei);
   const want = num(enc.perEnemy, LIMITS.perEnemy[0], LIMITS.perEnemy[1], 0, true);
   for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(clamp(rnd(), 0, 0.999999) * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
   const out: ModId[] = [], used = new Set<SlotId>();
@@ -461,6 +491,15 @@ export function rollMutations(enc: Pick<EncounterDef, 'mutations' | 'perEnemy'>,
     used.add(slot); out.push(id);
   }
   return out;
+}
+
+/** Gespräch 5: does a set mutant come among the `n` enemies of `enc` (not the leader)? -1 = no, else which one (0 … n-1). At most one per
+ * encounter. Chance 0 (or off) never draws a die; chance 100 always brings one. `rnd` returns 0 ≤ x < 1. */
+export function rollSetMutant(enc: Pick<EncounterDef, 'setMutant'>, n: number, rnd: () => number): number {
+  const s = enc.setMutant;
+  if (!s || !s.on || !(s.chance > 0) || !(n >= 1)) return -1;
+  if (s.chance < 100 && rnd() * 100 >= s.chance) return -1;
+  return Math.floor(clamp(rnd(), 0, 0.999999) * Math.floor(n));
 }
 
 /** the level as it was before stages: every group of every stage in ONE stage at once, no guardians, no encounters (for checks and
@@ -479,6 +518,7 @@ export const blankGuardian = (sp: Species = 'zwick', x = 0, z = -6): GuardianDef
 });
 export const blankEncounter = (): EncounterDef => ({
   id: 'begegnung', name: 'Neue Begegnung', text: '', on: true, weight: 10, enemies: [{ sp: 'zwick', n: 3, level: 2 }], mutations: [], perEnemy: 1, guardian: null,
+  setMutant: { ...SET_MUTANT_OFF, sets: [] },
 });
 export const blankStage = (n = 1): StageDef => ({ id: `stufe-${n}`, name: `Stufe ${n}`, groups: [], guardians: [], after: { on: false, pool: [] } });
 

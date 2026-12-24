@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { PlanetStage } from '../gfx/planets.ts';
 import { PLANETS } from './lobbydata.ts';
+import { globusEinstellungen } from '../game/stationen.ts';
 import type { LobbyPlugin, LobbyView } from './lobby.ts';
 
 /** the little of a renderer the stage needs (so the whole life of the plug-in can be tested in Node with a stand-in that draws nothing) */
@@ -189,14 +190,141 @@ function attach(host: Host, view: LobbyView): () => void {
   let raf = 0;
   let last = 0;
   let acc = 0;
+  // Gespräch 11 (Fassung 62/64): interaktiver Globus – Vollbild-Nahansicht (135 % der kürzeren Bildschirmseite, 1,2 s Kamerafahrt),
+  // Stationen auf der Kugel, Reiseroute, Trägheit; Einstellungen aus dem GM (Zoom, Tempo, Markergröße, Route)
+  let globeOn = el.dataset.view === 'planet';
+  let leaving = false;
+  let justOpened = false;
+  let orbitDeg = 0;
+  let pendingPitch = false;
+  let zoom = globeOn ? 1 : 0;
+  let zoomTo = zoom;
+  let farDiam = 0;
+  let routeSvg: SVGSVGElement | null = null;
+  let routePath: SVGPathElement | null = null;
+  const gout = { x: 0, y: 0, front: false, depth: 0 };
+  const easeInOut = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; };
+  const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
+  const draw = () => {
+    if (globeOn) syncGlobe();
+    if (shown && !host.destroyed) renderer.render(stage.scene, stage.camera);
+  };
+  const clearRoute = () => { routeSvg?.remove(); routeSvg = null; routePath = null; };
+  /** die Stationen als DOM-Punkte dorthin projizieren, wo sie auf der 3D-Kugel stehen; Rückseite/Horizont ausblenden, Überlappungen verhindern, Route zeichnen */
+  const syncGlobe = () => {
+    if (!globeOn || el.dataset.view !== 'planet') return;
+    const orbit = el.querySelector<HTMLElement>('.lob-orbit');
+    if (!orbit) { clearRoute(); return; }
+    const raw = Array.from(orbit.querySelectorAll<HTMLElement>('.lob-orbit-ring [data-lob="station"]'));
+    if (!raw.length) return;
+    const set = globusEinstellungen();
+    const W = stage.view.w, H = stage.view.h;
+    const mk = Math.max(24, 0.045 * Math.min(W, H)) * set.marker;
+    el.style.setProperty('--mk', mk.toFixed(2) + 'px');
+    raw.sort((a, b) => Number(a.dataset.nr) - Number(b.dataset.nr));
+    const pts: { lon: number; lat: number }[] = [];
+    const live: { b: HTMLElement; x: number; y: number; prio: number; i: number }[] = [];
+    for (const b of raw) {
+      const lon = Number(b.dataset.lon ?? 0), lat = Number(b.dataset.lat ?? 0);
+      pts.push({ lon, lat });
+      if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+      stage.projectSurface(lon, lat, gout);
+      const onScreen = gout.x > -mk && gout.x < W + mk && gout.y > -mk && gout.y < H + mk;
+      const front = gout.front && onScreen;
+      // weiches Ausblenden am Horizont (Normale · Kamerarichtung)
+      const a = front ? clamp01((gout.depth - 0.05) / 0.24) : 0;
+      const fade = a * a * (3 - 2 * a);
+      b.classList.toggle('back', !front);
+      b.style.setProperty('--gx', gout.x.toFixed(1) + 'px');
+      b.style.setProperty('--gy', gout.y.toFixed(1) + 'px');
+      b.style.setProperty('--go', fade.toFixed(3));
+      b.style.setProperty('--gs', (0.88 + 0.12 * clamp01((gout.depth - 0.1) / 0.9)).toFixed(3));
+      const zustand = b.dataset.zustand ?? '';
+      const prio = (b.classList.contains('sel') ? 40 : 0) + (zustand === 'verfuegbar' ? 20 : zustand === 'abgeschlossen' ? 10 : 0);
+      if (front) live.push({ b, x: gout.x, y: gout.y, prio, i: live.length });
+    }
+    // Überlappungen vermeiden: höchstpriorisierte Station (gewählte zuerst) bleibt, kollidierende Marker werden ausgeblendet
+    live.sort((a, b) => b.prio - a.prio || a.i - b.i);
+    const chosen: { x: number; y: number }[] = [];
+    const hidden = new Set<HTMLElement>();
+    for (const v of live) {
+      let collides = false;
+      for (const c of chosen) if (Math.hypot(v.x - c.x, v.y - c.y) < mk * 0.94) { collides = true; break; }
+      if (collides) hidden.add(v.b); else chosen.push({ x: v.x, y: v.y });
+    }
+    for (const b of raw) {
+      const h = hidden.has(b) || b.classList.contains('back');
+      b.classList.toggle('verdeckt', hidden.has(b));
+      b.tabIndex = h ? -1 : 0;
+    }
+    if (typeof document !== 'undefined' && document.createElementNS) {
+      if (!set.route) { if (routePath) routePath.setAttribute('d', 'M0 0'); }
+      else {
+        if (!routeSvg || routeSvg.parentNode !== orbit) {
+          routeSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          routeSvg.setAttribute('class', 'lob-globe-route'); routeSvg.setAttribute('aria-hidden', 'true');
+          routePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          routeSvg.appendChild(routePath); orbit.appendChild(routeSvg);
+        }
+        if (routePath) {
+          const dir = (lon: number, lat: number): [number, number, number] => { const lo = lon * Math.PI / 180, la = lat * Math.PI / 180, cl = Math.cos(la); return [cl * Math.sin(lo), Math.sin(la), cl * Math.cos(lo)]; };
+          let d = '', pen = false;
+          const STEPS = 14;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const a = dir(pts[i].lon, pts[i].lat), c = dir(pts[i + 1].lon, pts[i + 1].lat);
+            for (let j = 0; j <= STEPS; j++) {
+              const t = j / STEPS;
+              let x = a[0] + (c[0] - a[0]) * t, y = a[1] + (c[1] - a[1]) * t, z = a[2] + (c[2] - a[2]) * t;
+              const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+              stage.projectLocal(x, y, z, gout);
+              const ok = gout.front && gout.depth > 0.08 && gout.x > -8 && gout.x < W + 8 && gout.y > -8 && gout.y < H + 8;
+              if (ok) { d += `${pen ? 'L' : 'M'}${gout.x.toFixed(1)} ${gout.y.toFixed(1)}`; pen = true; }
+              else pen = false;
+            }
+          }
+          routePath.setAttribute('d', d || 'M0 0');
+        }
+      }
+    }
+  };
+  const globeTargetDiam = (w: number, h: number) => 1.35 * Math.min(w, h) * globusEinstellungen().zoom;
+  /** beim Verlassen der Nahansicht: Klasse erst wegnehmen, wenn die Rückfahrt vorbei ist */
+  const finishLeave = () => {
+    if (!leaving) return;
+    leaving = false; globeOn = false; zoom = 0; zoomTo = 0;
+    el.classList.remove('globe', 'leaving');
+    (el.closest('.overlay') as HTMLElement | null)?.classList.remove('planet-view');
+    stage.setGlobe(false); stage.setGlobeBlend(0);
+    clearRoute();
+    layout();
+  };
 
-  const draw = () => { if (shown && !host.destroyed) renderer.render(stage.scene, stage.camera); };
-
-  /** the stage's size and the free band for the planet: from the middle of the left arrow to the middle of the right one, down to the dots */
+  /** die Bühne: Weitansicht zwischen den Pfeilen; in der Nahansicht Vollbild mit Planetendurchmesser 135 % der kürzeren Bildschirmseite */
   const layout = () => {
     const w = el.clientWidth, h = el.clientHeight;
     if (!(w >= 40 && h >= 40)) return;
-    let x0 = w * 0.1, x1 = w * 0.9, y1 = h - 6;
+    const inGlobe = globeOn || leaving;
+    let scale: number;
+    if (inGlobe) {
+      // Vollbild-Canvas: scharf genug für den großen Planeten (bis 1,5 Pixel je CSS-Pixel, gedeckelt auf ~3,2 Mio. Pixel)
+      const dpr = window.devicePixelRatio || 1;
+      scale = Math.max(0.6, Math.min(dpr, 1.5, Math.sqrt(3_200_000 / Math.max(1, w * h))));
+      const s0 = host.size;
+      if (s0.w !== w || s0.h !== h || s0.scale !== scale) {
+        host.size = { w, h, scale };
+        renderer.setPixelRatio(scale);
+        renderer.setSize(w, h, false);
+      }
+      stage.setView({ w, h, x0: 0, x1: w, y0: 0, y1: h });
+      const e = easeInOut(zoom);
+      const to = globeTargetDiam(w, h);
+      const diam = farDiam + (to - farDiam) * e;
+      stage.setGlobeDiameter(Math.max(2, diam));
+      stage.setGlobeBlend(globeOn ? e : e);
+      draw();
+      return;
+    }
+    let x0 = w * 0.1, x1 = w * 0.9, y0 = 6, y1 = h - 6;
     const arrows = Array.from(el.querySelectorAll<HTMLElement>('.lob-arrow'));
     if (arrows.length >= 2) {
       const a = arrows[0], b = arrows[arrows.length - 1];
@@ -204,16 +332,15 @@ function attach(host: Host, view: LobbyView): () => void {
       if (r - l > w * 0.3) { x0 = l; x1 = r; }
     }
     const dots = el.querySelector<HTMLElement>('.lob-dots');
-    // the dots lie over the canvas, so the planet's glow may reach under them: the band ends a little into the dots' row
     if (dots && dots.offsetTop > h * 0.5) y1 = dots.offsetTop + dots.offsetHeight * 0.45;
-    const scale = pictureScale(w, h, window.devicePixelRatio);
+    scale = pictureScale(w, h, window.devicePixelRatio);
     const s = host.size;
     if (s.w !== w || s.h !== h || s.scale !== scale) {
       host.size = { w, h, scale };
       renderer.setPixelRatio(scale);
       renderer.setSize(w, h, false);
     }
-    stage.setView({ w, h, x0, x1, y0: 6, y1 });
+    stage.setView({ w, h, x0, x1, y0, y1 });
     // a canvas that was resized is empty: paint it again in the same breath, so no flicker shows
     draw();
   };
@@ -227,20 +354,28 @@ function attach(host: Host, view: LobbyView): () => void {
     if (!running) return;
     const dt = last ? Math.min(0.05, Math.max(0, (now - last) / 1000)) : 1 / 60;
     last = now;
+    if (zoom !== zoomTo) {
+      const step = dt / 1.2; // Kamerafahrt: 1,2 s ease-in-out
+      zoom = zoomTo > zoom ? Math.min(zoomTo, zoom + step) : Math.max(zoomTo, zoom - step);
+      layout();
+      if (leaving && zoom <= 0) finishLeave();
+    }
     stage.update(dt);
     acc += dt;
-    if (stage.moving || acc >= 1 / IDLE_FPS - 0.004) { acc = 0; draw(); }
+    if (stage.moving || zoom !== zoomTo || acc >= 1 / IDLE_FPS - 0.004) { acc = 0; draw(); }
     raf = requestAnimationFrame(frame);
   };
   const start = () => { if (running && shown && !raf) { last = 0; raf = requestAnimationFrame(frame); } };
 
   // ---- the finger: turns the planet a little, pulls the carousel, far enough it chooses the next planet; a tap makes it hop
-  interface Down { id: number; x: number; y: number; lx: number; lt: number; vx: number; moved: boolean }
+  interface Down { id: number; x: number; y: number; lx: number; ly: number; px: number; py: number; lt: number; pt: number; vx: number; moved: boolean }
   let down: Down | null = null;
   const stamp = (e: Event) => e.timeStamp || (typeof performance === 'object' ? performance.now() : 0);
   const onDown = (e: PointerEvent) => {
-    if (!shown || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    down = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, lt: stamp(e), vx: 0, moved: false };
+    if (!shown || leaving || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const t0 = stamp(e);
+    down = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, px: e.clientX, py: e.clientY, lt: t0, pt: t0, vx: 0, moved: false };
+    if (globeOn) stage.globeGrab();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* a stand-in pointer has nothing to capture */ }
   };
   const onMove = (e: PointerEvent) => {
@@ -250,8 +385,14 @@ function attach(host: Host, view: LobbyView): () => void {
     if (!down.moved) canvas.classList.add('drag');
     down.moved = true;
     const { w, h } = host.size;
-    stage.dragBy(dx / Math.max(1, w), dy / Math.max(1, h));
-    const t = stamp(e), span = (t - down.lt) / 1000;
+    const t = stamp(e);
+    if (globeOn) {
+      // Fassung 64: auf der Kugel frei horizontal/vertikal drehen mit leichtem Schwung (GM-Drehtempo)
+      const dtG = Math.max(0.006, Math.min(0.08, (t - down.pt) / 1000)), spd = globusEinstellungen().rotation;
+      stage.globeDrag(((e.clientX - down.px) / Math.max(1, w)) * spd, ((e.clientY - down.py) / Math.max(1, h)) * spd, dtG);
+      down.px = e.clientX; down.py = e.clientY; down.pt = t;
+    } else stage.dragBy(dx / Math.max(1, w), dy / Math.max(1, h));
+    const span = (t - down.lt) / 1000;
     if (span > 0) { down.vx = down.vx * 0.6 + 0.4 * ((e.clientX - down.lx) / Math.max(1, w) / span); down.lx = e.clientX; down.lt = t; }
     start();
   };
@@ -260,6 +401,11 @@ function attach(host: Host, view: LobbyView): () => void {
     const d = down;
     down = null;
     canvas.classList.remove('drag');
+    if (globeOn) {
+      stage.globeRelease();
+      if (!d.moved) stage.poke();
+      start(); return;
+    }
     if (!d.moved) { stage.poke(); start(); return; }
     const w = Math.max(1, host.size.w), dx = e.clientX - d.x;
     const quick = Math.abs(d.vx) > 0.9, far = Math.abs(dx) > w * 0.16;
@@ -271,7 +417,7 @@ function attach(host: Host, view: LobbyView): () => void {
     if (!down || e.pointerId !== down.id) return;
     down = null;
     canvas.classList.remove('drag');
-    stage.endDrag(0);
+    if (globeOn) stage.globeRelease(); else stage.endDrag(0);
     start();
   };
   canvas.addEventListener('pointerdown', onDown as EventListener);
@@ -281,6 +427,38 @@ function attach(host: Host, view: LobbyView): () => void {
 
   // ---- the arrows and the dots tell us the planet; the stage flies it in
   view.onPlanet((_p, i) => { stage.select(i); start(); });
+  view.onTurn?.((degrees) => {
+    if (globeOn) {
+      // Nahansicht: Winkel relativ zur aktuellen Ausrichtung merken; onPitch startet die gemeinsame 0,7-s-Drehung
+      orbitDeg += degrees;
+    } else stage.turnBy(degrees * Math.PI / 180);
+    start();
+  });
+  view.onPitch?.((latDeg) => {
+    if (!globeOn) return;
+    if (justOpened) { stage.setGlobePitch(latDeg * Math.PI / 180, false); justOpened = false; }
+    else { stage.globeTurnTo(orbitDeg * Math.PI / 180, latDeg * Math.PI / 180, 0.7); }
+    start();
+  });
+  view.onView?.((on) => {
+    if (on) {
+      // Kamerafahrt in die Nahansicht: Planet wächst von seiner Weitgröße auf 135 % der kürzeren Bildschirmseite (1,2 s, ease-in-out)
+      farDiam = stage.globeDiameter || Math.min(host.size.w || 400, host.size.h || 300) * 0.5;
+      globeOn = true; leaving = false; zoom = 0; zoomTo = 1; justOpened = true;
+      orbitDeg = Number.parseFloat(el.style.getPropertyValue('--orbit-turn')) || 0;
+      el.classList.add('globe'); el.classList.remove('leaving');
+      (el.closest('.overlay') as HTMLElement | null)?.classList.add('planet-view');
+      stage.setGlobe(true, orbitDeg * Math.PI / 180, 0);
+      stage.setGlobeBlend(0); stage.setGlobeDiameter(farDiam);
+      clearRoute();
+      layout(); start();
+    } else if (globeOn) {
+      // Rückfahrt: Planet schrumpft in 1,2 s zurück; erst danach wird die Weitansicht wieder inline gesetzt
+      globeOn = false; leaving = true; zoom = Math.max(zoom, 0.001); zoomTo = 0;
+      el.classList.add('leaving');
+      start();
+    }
+  });
 
   /** the context is gone: the CSS planet takes the stage back (and the dead context is not parked, see `park`) */
   host.onLost = () => {

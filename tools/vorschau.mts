@@ -8,7 +8,9 @@
  *   node tools/vorschau.mts blatt zwick           → only that species
  *   node tools/vorschau.mts nippel [datei.png]   → the Nippelzwicker like its design sheet (front, side, back, top, game view, walking,
  *                                                    the pinch, the stare, hurt, dying, without its traits) → docs/ansehen/nippelzwicker.png
- *   node tools/vorschau.mts uma                   → the Nippelzwicker's five traits (and the Blutzwicker) on the five beetles → docs/ansehen/teile-uma.png
+ *   node tools/vorschau.mts gemalt [datei.png]   → alle sechs Arten im gemalten Look (Gespräch 11): Ruhe, Laufen, Ausholen, Zuschlag,
+ *                                                    Nachfedern, Treffer, Tod → docs/ansehen/gegner-gemalt.png
+ *   node tools/vorschau.mts uma                 → the Nippelzwicker's five traits (and the Blutzwicker) on the five beetles → docs/ansehen/teile-uma.png
  *   node tools/vorschau.mts varianten [datei.png] → its four variants and five area colours like the design's "Varianten / Upgrades" and
  *                                                    "Farbvarianten (Biom)", once from the front and once in the game view → docs/ansehen/nippel-varianten.png
  *   node tools/vorschau.mts eins zwick hoerner,helm [azimut] [pose] [datei.png]
@@ -39,26 +41,32 @@ interface Cam { az: number; pitch: number; fov: number }
 const mat4 = new THREE.Matrix4();
 const v3 = new THREE.Vector3();
 
-/** the game's light, as `shade()` in src/gfx/shared.ts */
+/** the game's light, as `shade()` in src/gfx/shared.ts (Gespräch 11: the painted light – three soft washes, warm bounce, painted highlight,
+ * warm rim, soft brown edge at the silhouette) */
 function shade(out: number[], albedo: number[], N: number[], V: number[], gloss: number, ao: number) {
   const L = LIGHT;
   const nl = N[0] * L.x + N[1] * L.y + N[2] * L.z;
   let d = Math.min(1, Math.max(0, (nl + 0.42) / 1.42));
-  d = d + (d * d * (3 - 2 * d) - d) * 0.5;
+  const b3 = d * 3, bf = b3 - Math.floor(b3);
+  const band = (b3 - bf + smoothstep(0.3, 0.7, bf)) / 3;
+  d = d * d * (3 - 2 * d) + (band - d * d * (3 - 2 * d)) * 0.55;
   const up = N[1] * 0.5 + 0.5;
-  const amb = [0.46 + (0.56 - 0.46) * up, 0.24 + (0.54 - 0.24) * up, 0.46 + (0.86 - 0.46) * up];
-  const key = [1.12, 1.0, 0.86];
+  const amb = [0.5 + (0.64 - 0.5) * up, 0.38 + (0.66 - 0.38) * up, 0.3 + (0.7 - 0.3) * up];
+  const key = [1.16, 1.0, 0.8];
   let hx = L.x + V[0], hy = L.y + V[1], hz = L.z + V[2];
   const hl = Math.hypot(hx, hy, hz) || 1; hx /= hl; hy /= hl; hz /= hl;
   const nh = Math.max(0, N[0] * hx + N[1] * hy + N[2] * hz);
-  const spec = Math.pow(nh, 12 + (110 - 12) * gloss) * gloss * 0.9;
+  let sp = Math.pow(nh, 12 + (110 - 12) * gloss);
+  sp = sp + (smoothstep(0.3, 0.62, sp) - sp) * 0.6;
+  const spec = sp * gloss * 0.85;
   const nv = Math.min(1, Math.max(0, N[0] * V[0] + N[1] * V[1] + N[2] * V[2]));
   const fr = Math.pow(1 - nv, 3);
-  const fc = [0.62 + (0.62 - 0.62) * up, 0.26 + (0.86 - 0.26) * up, 0.74 + (1.0 - 0.74) * up];
-  const fk = fr * (0.3 + gloss * 0.38) * ao;
-  for (let i = 0; i < 3; i++) out[i] = albedo[i] * (amb[i] * 0.74 * ao + key[i] * d * 0.76) + [1, 0.95, 0.9][i] * spec + fc[i] * fk;
+  const fc = [0.78 + (1 - 0.78) * up, 0.5 + (0.88 - 0.5) * up, 0.32 + (0.66 - 0.32) * up];
+  const fk = fr * (0.2 + gloss * 0.32) * ao;
+  const edge = smoothstep(0.78, 0.97, 1 - nv) * 0.3;
+  for (let i = 0; i < 3; i++) out[i] = (albedo[i] * (amb[i] * 0.76 * ao + key[i] * d * 0.76) + [1, 0.96, 0.86][i] * spec + fc[i] * fk) * (1 - edge * [0.8, 0.9, 1][i]);
 }
-const smoothstep = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+function smoothstep(a: number, b: number, x: number) { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); }
 
 /** draw one object (a beetle's group) into an RGB picture */
 export function draw(root: THREE.Object3D, w: number, h: number, cam: Cam, ss = 3, fit = 1): Shot {
@@ -419,6 +427,42 @@ function variantSheet() {
   return out;
 }
 
+/** Gespräch 11, Schritt 8: alle sechs Arten im gemalten Look nebeneinander, je Zeile eine Art: Ruhe, Ausholen, Zuschlag (am Scheitel),
+ * Nachfedern, Treffer (gestaucht), Tod (sackt zusammen) – im Spielblick */
+function gemaltSheet() {
+  type Cell = { text: string; state: Enemy['state']; t: number; hit?: boolean; die?: number; run?: boolean };
+  const cols: Cell[] = [
+    { text: 'Ruhe', state: 'idle', t: 0 }, { text: 'Laufen', state: 'chase', t: 0, run: true }, { text: 'Ausholen', state: 'windup', t: 0.47 },
+    { text: 'Zuschlag', state: 'recover', t: 0.075 }, { text: 'Nachfedern', state: 'recover', t: 0.22 }, { text: 'Treffer', state: 'idle', t: 0, hit: true },
+    { text: 'Tod', state: 'idle', t: 0, die: 0.2 },
+  ];
+  const list = ['zwick', 'falter', 'panzer', 'spucker', 'heiler', 'nippel'] as Species[];
+  const cell = 230, W = cell * cols.length, rowH = cell + 18;
+  const out: Shot = { w: W, h: rowH * list.length, rgb: new Uint8Array(W * rowH * list.length * 3).fill(30) };
+  list.forEach((sp, r) => cols.forEach((c, i) => {
+    loadAliens(mem()); resetAll();
+    const sim = new Sim(7, ALL);
+    const e = sim.enemies.find((q) => q.sp === sp && q.alive && !q.dummy)!;
+    e.x = 0; e.z = 0; e.yaw = 0; e.speedNow = c.run ? 2 : 0; e.state = 'idle'; e.t = 0;
+    const b = new Beetle(e);
+    for (let k = 0; k < 40; k++) {
+      SHARED.uTime.value = k / 30 + 3;
+      // the moves run their own clock: the pose is reached as in the game (the windup grows, the blow follows it)
+      if (k >= 40 - 16 && c.state !== 'idle') { e.state = c.state; e.t = Math.max(0, c.t - (39 - k) / 30); if (c.state === 'recover' && e.t <= 0) { e.state = 'windup'; e.t = 0.5; } }
+      if (c.run) e.state = 'chase';
+      if (c.hit && k === 36) b.hurt(0, -1, false);
+      b.update(1 / 30, e, SHARED.uTime.value);
+    }
+    if (c.die !== undefined) { b.die(0, 0); for (let k = 0; k < Math.round(c.die * 30); k++) b.update(1 / 30, null, 5 + k / 30); }
+    b.group.position.set(0, 0, 0);
+    const s = draw(b.group, cell, cell, { ...CAM }, 2, 0.92);
+    const x = i * cell, y = r * rowH;
+    blit(out, s, x, y);
+    label(out, i ? c.text : `${BASE_SPECIES[sp].name}`, x + 6, y + cell + 4, 2, [235, 225, 255]);
+  }));
+  return out;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
   const [cmd, a1, a2, a3, a4, a5] = process.argv.slice(2);
   const outDir = resolve(here, '../docs/ansehen');
@@ -437,6 +481,10 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import
   } else if (cmd === 'varianten') {
     const file = a1 ? resolve(a1) : resolve(outDir, 'nippel-varianten.png');
     writeFileSync(file, png(variantSheet()));
+    console.log('geschrieben', file);
+  } else if (cmd === 'gemalt') {
+    const file = a1 ? resolve(a1) : resolve(outDir, 'gegner-gemalt.png');
+    writeFileSync(file, png(gemaltSheet()));
     console.log('geschrieben', file);
   } else if (cmd === 'nippel') {
     const file = a1 ? resolve(a1) : resolve(outDir, 'nippelzwicker.png');

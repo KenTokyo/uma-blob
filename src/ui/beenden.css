@@ -1,0 +1,35 @@
+/* Gespräch 8: der Knopf „Beenden“ und seine Rückfrage (src/ui/beenden.ts).
+   Sitz: oben links in der Reihe von Einstellungen und Mutationen, als dritter (die zwei Kugeln enden bei 10 + 44 + 7 + 44 = 105 px, dann 7 px Luft).
+   Handy hochkant: nur die Tür (40 px, endet bei 152 px; das Gebiet rechts beginnt frühestens bei 163 px, auch bei 320 px Breite), darunter frei bis
+   zur Mutationsreihe (66 px). Ab 560 px Breite mit Wort. Große Schirme wie das HUD um 1,35 größer. Ebene 40: über den Blättern (30) und den
+   GM-Leisten (35/36), die weiter unten links sitzen; die Rückfrage liegt mit 45 darüber. */
+.bn-fab {
+  position: absolute; z-index: 40;
+  left: calc(env(safe-area-inset-left, 0px) + 112px); top: calc(var(--safe-t) + 16px);
+  display: flex; align-items: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 8px; border-radius: 999px;
+  background: radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.3), rgba(120, 52, 140, 0.42) 52%, rgba(40, 12, 58, 0.66));
+  border: 1.5px solid var(--line);
+  box-shadow: 0 5px 14px rgba(24, 4, 38, 0.4), inset 0 -4px 10px rgba(255, 120, 210, 0.2);
+  font-size: 14px; color: var(--ink); text-shadow: 0 1px 3px rgba(20, 4, 30, 0.8);
+  touch-action: manipulation; transition: scale 0.25s var(--spring);
+}
+.bn-fab[hidden] { display: none; }
+.bn-fab .ico { flex: none; width: 24px; height: 24px; }
+.bn-fab:active { scale: 0.9; }
+.bn-word { display: none; padding-right: 4px; }
+@media (min-width: 560px) {
+  .bn-fab { padding: 0 12px 0 9px; }
+  .bn-word { display: inline; }
+}
+@media (min-width: 1200px) and (min-height: 800px) {
+  .bn-fab, .bn-card { zoom: 1.35; }
+}
+@media (hover: hover) {
+  .bn-fab:hover { filter: brightness(1.12); }
+}
+
+/* die Rückfrage: eine kleine Karte im Stil der Pause-Karte */
+.overlay.bn-ask { z-index: 45; }
+.bn-card { width: min(100%, 300px); gap: 12px; }
+.bn-card .big .ico { width: 22px; height: 22px; }
+.bn-stay { min-width: 190px; }

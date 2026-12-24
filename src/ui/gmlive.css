@@ -1,0 +1,182 @@
+/* Die GM-Live-Leiste im GM-Testlauf (src/ui/gmlive.ts). Eigene Farbe als GM-Werkzeug: Bernstein auf dunklem Pflaumenglas mit feinen Warnstreifen
+   (die Test-Leiste „GM“ ist mint, so sind beide nicht zu verwechseln).
+   Handy zuerst: zu nur der Knopf „LIVE“ am linken Rand unter dem „GM“-Knopf; offen ein Blatt unten über der Fußleiste – der Blob steht über der
+   Bildmitte und bleibt frei, ein Joystick gibt es nicht. Das Blatt ist höchstens ~34 % der Höhe; im Tipp-Modus nur Kopfzeile + Tempo-Regler.
+   Zahlen sind Regler, „genau eins aus einer Liste“ sind Auswahllisten (beides aus gmregler.css, hier nur in Bernstein und kleiner).
+   Die Zahlenzeile steht oben mittig unter den Ecken (zeigt nur, fängt keine Tipps). Tippflächen ≥ 44 px; Schleifen nur über transform/opacity. */
+
+.gml {
+  --amber: #ffb02e;
+  --amber2: #ffd98a;
+  --c: var(--amber);
+  position: absolute; inset: 0; z-index: 36; pointer-events: none;
+  font-family: Fredoka, ui-rounded, system-ui, sans-serif; font-size: 14px; color: #fff4e4;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+}
+.gml[hidden], .gml [hidden] { display: none !important; }
+.gml button { touch-action: manipulation; font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.gml button:disabled { cursor: default; opacity: 0.42; }
+.gml :focus-visible { outline: 2px solid #7affd8; outline-offset: 2px; }
+
+/* ---- die Zahlenzeile */
+.gml-nums {
+  position: absolute; left: 50%; top: calc(var(--safe-t, 0px) + 98px); transform: translateX(-50%);
+  max-width: calc(100vw - 20px); padding: 3px 10px; border-radius: 999px; text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; line-height: 1.35; letter-spacing: 0.01em;
+  color: var(--amber2); background: rgba(22, 8, 40, 0.62); border: 1px solid rgba(255, 176, 46, 0.4);
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+
+/* ---- der kleine Knopf */
+.gml-fab {
+  pointer-events: auto; position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); top: max(calc(var(--safe-t, 0px) + 236px), 47%);
+  display: grid; place-items: center; width: 52px; height: 48px; border-radius: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; color: #2a1200;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0 6px, transparent 6px 12px), linear-gradient(180deg, #ffd06a, var(--amber) 55%, #d97a00);
+  border: 1.5px solid #ffe7b0;
+  box-shadow: 0 5px 0 rgba(110, 50, 0, 0.8), 0 10px 20px rgba(255, 150, 30, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+  transition: transform 0.25s var(--spring, ease);
+}
+.gml-fab b { position: relative; }
+.gml-fab b::before { content: ""; position: absolute; left: -9px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #ff2a4a; box-shadow: 0 0 6px #ff2a4a; animation: gml-rec 1.2s ease-in-out infinite; }
+@keyframes gml-rec { 50% { opacity: 0.25; } }
+.gml-fab:active { transform: scale(0.9); }
+
+/* ---- das Blatt */
+.gml-sheet {
+  pointer-events: auto; position: absolute; display: flex; flex-direction: column;
+  left: max(8px, calc(50% - 270px)); right: max(8px, calc(50% - 270px)); bottom: calc(var(--safe-b, 0px) + 8px);
+  border-radius: 20px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(48, 22, 60, 0.9), rgba(24, 8, 36, 0.95));
+  border: 1.5px solid rgba(255, 176, 46, 0.75);
+  box-shadow: 0 0 24px rgba(255, 160, 40, 0.22), 0 10px 26px rgba(14, 2, 24, 0.6), inset 0 1px 0 rgba(255, 230, 190, 0.18);
+  animation: gml-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.gml-sheet::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: repeating-linear-gradient(135deg, var(--amber) 0 8px, #2a1200 8px 16px); opacity: 0.85; }
+@keyframes gml-in { from { opacity: 0; transform: translateY(16px); } }
+
+/* Tipp-Modus: eine Zeile über dem Kopf */
+.gml-mode { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 14px; min-height: 52px; font-weight: 600; color: var(--amber2); background: rgba(255, 176, 46, 0.12); }
+.gml-mode span { flex: 1; line-height: 1.25; }
+.gml-done { flex: none; min-width: 84px; height: 44px; border-radius: 999px; font-weight: 700; color: #2a1200; background: linear-gradient(180deg, #ffe08a, var(--amber)); border: 0; box-shadow: 0 3px 0 rgba(110, 50, 0, 0.8); }
+.gml.tapping .gml-sheet { border-color: #ffe08a; }
+.gml.tapping .gml-sheet::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 18px rgba(255, 190, 60, 0.55); animation: gml-glow 1.4s ease-in-out infinite; }
+@keyframes gml-glow { 50% { opacity: 0.2; } }
+
+/* Kopf: Ein-/Ausklappen, Titel mit Tempo, Pause, Schließen; darunter der Tempo-Regler (eine Zeile: − Schiene + Zahl) */
+.gml-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 4px 0; min-height: 50px; }
+.gml-fold, .gml-x { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: none; font-size: 22px; line-height: 1; color: var(--amber2); }
+.gml-fold span { display: inline-block; transition: transform 0.2s ease; }
+.gml-fold[aria-expanded="false"] span { transform: rotate(180deg); }
+.gml-x { font-size: 26px; }
+.gml-fold:active, .gml-x:active, .gml-pause:active { transform: scale(0.9); }
+.gml-title {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 210, 140, 0.85);
+}
+.gml-title em { font-style: normal; margin-left: 4px; padding: 1px 7px; border-radius: 999px; color: #2a1200; background: linear-gradient(180deg, #ffe08a, var(--amber)); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.gml-pause {
+  flex: none; width: 48px; height: 44px; border-radius: 999px; font-size: 12px; letter-spacing: -0.1em; color: #ffe9c8;
+  background: rgba(8, 2, 20, 0.55); border: 1px solid rgba(255, 176, 46, 0.45);
+}
+.gml-pause[aria-pressed="true"] { color: #fff; background: linear-gradient(180deg, #ff7a8a, #d8284a); border-color: #ffb0bc; box-shadow: 0 0 10px rgba(255, 60, 90, 0.5); }
+.gml-tempo { flex: none; padding: 2px 8px 6px; }
+/* der Chat-Knopf (Gespräch 1, Schritt 7): Sprechblase in den Farben des Spiel-Chats (Pflaume mit Gold), ≥ 44 px; ein rosa Punkt bei ungelesenen
+   Antworten. Schmal (≤ 380 px) nur die Blase */
+.gml-chat {
+  flex: none; position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 48px; height: 44px; padding: 0 12px 0 10px; border-radius: 999px;
+  font-weight: 700; font-size: 13px; color: #fff4e4;
+  background: linear-gradient(180deg, #6a2a8a, #3a1250); border: 1.5px solid #ffd35a;
+  box-shadow: 0 3px 0 rgba(30, 6, 44, 0.85), 0 0 12px rgba(255, 211, 90, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.2s var(--spring, ease);
+}
+.gml-chat svg { width: 22px; height: 22px; fill: #ffd35a; flex: none; }
+.gml-chat svg circle { fill: #3a1250; }
+.gml-chat:active { transform: scale(0.9); }
+.gml-chat-dot {
+  position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; border-radius: 50%;
+  background: #ff4f9a; border: 2px solid #2a0c3a; box-shadow: 0 0 8px #ff4f9a; animation: gml-rec 1.2s ease-in-out infinite;
+}
+@media (max-width: 380px) { .gml-chat { padding: 0 10px; } .gml-chat-txt { display: none; } }
+
+/* Regler und Auswahllisten (src/ui/gmregler.ts) in der Leiste: ihre Maße sind in em – hier 9,6 px, so ist jede Zeile ≥ 46 px hoch und das Blatt bleibt
+   klein. Die offene Liste hängt an der Leiste selbst (.gml > .al-lage): sie fängt Tipps (die Leiste selbst lässt sie sonst ans Spiel durch), am Handy
+   ein Blatt von unten mit Schleier – ein Tipp daneben schließt sie; sie liegt über dem Blatt der Leiste. */
+.gml .rg, .gml .al, .gml > .al-lage { font-size: 9.6px; }
+.gml > .al-lage { pointer-events: auto; z-index: 2; }
+.gml .rg-bahn:focus-visible, .gml .rg-feld:focus-visible, .gml .al-ein:focus-visible { outline: none; }
+.gml .al-ein:focus-visible { box-shadow: inset 0 0 0 2px #7affd8; }
+.gml .rg.ab .rg-name { color: var(--amber2); }
+.gml-pick2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 6px; }
+@media (max-width: 400px) { .gml-pick2 { grid-template-columns: minmax(0, 1fr); } }
+.gml-al-kurz .al-knopf .al-txt small { display: none; }
+
+/* Körper mit Reitern */
+.gml-body { flex: none; display: flex; flex-direction: column; max-height: min(34vh, 300px); min-height: 0; border-top: 1px solid rgba(255, 176, 46, 0.2); }
+.gml-tabs { flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 4px 6px 0; }
+.gml-tabs button { height: 40px; border: 0; border-radius: 12px 12px 0 0; background: none; font-size: 13.5px; font-weight: 600; color: rgba(255, 233, 200, 0.7); }
+.gml-tabs button[aria-selected="true"] { color: #2a1200; background: linear-gradient(180deg, #ffe08a, var(--amber)); }
+.gml-pane {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  display: flex; flex-direction: column; gap: 9px; padding: 10px 10px 12px; background: rgba(8, 2, 20, 0.35); border-top: 2px solid var(--amber);
+}
+.gml-pane h3 { margin: 2px 0 -3px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 210, 140, 0.85); }
+
+/* Schalter */
+.gml-switch { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 4px 10px 4px 6px; border-radius: 14px; text-align: left; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
+.gml-knob { flex: none; position: relative; width: 44px; height: 26px; border-radius: 999px; background: rgba(8, 2, 20, 0.7); border: 1px solid rgba(255, 176, 46, 0.45); }
+.gml-knob::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #c8b8a8; transition: transform 0.2s var(--spring, ease), background 0.2s; }
+.gml-switch[aria-checked="true"] .gml-knob { background: rgba(255, 176, 46, 0.35); }
+.gml-switch[aria-checked="true"] .gml-knob::after { transform: translateX(18px); background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.gml-sw-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.gml-sw-txt b { font-weight: 600; font-size: 14px; }
+.gml-sw-txt small { font-size: 11.5px; line-height: 1.25; color: rgba(255, 233, 200, 0.68); }
+
+/* Mutationen */
+.gml-mods { border-radius: 14px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
+.gml-mods summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; cursor: pointer; font-weight: 600; list-style: none; }
+.gml-mods summary::-webkit-details-marker { display: none; }
+.gml-mods summary::after { content: "▸"; margin-left: auto; color: var(--amber2); transition: transform 0.2s; }
+.gml-mods[open] summary::after { transform: rotate(90deg); }
+.gml-mods summary em { font-style: normal; font-size: 12px; color: rgba(255, 233, 200, 0.7); }
+.gml-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0 8px 10px; }
+.gml-slots > .gml-soft { grid-column: 1 / -1; }
+.gml-slot { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.gml-slot::before { content: attr(data-slot-name); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255, 210, 140, 0.75); }
+
+/* Aktionen */
+.gml-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.gml-go, .gml-soft {
+  min-height: 46px; padding: 6px 10px; border-radius: 14px; font-weight: 700; font-size: 13.5px; line-height: 1.15;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+.gml-go { color: #2a1200; background: linear-gradient(180deg, #ffe08a, var(--amber) 60%, #e08a10); border: 0; box-shadow: 0 3px 0 rgba(110, 50, 0, 0.85); }
+.gml-go.alt { color: #fff; background: linear-gradient(180deg, #b88aff, #7a3ad8); box-shadow: 0 3px 0 rgba(50, 10, 100, 0.85); }
+.gml-go.boss { color: #fff; background: linear-gradient(180deg, #ff7a8a, #c4203e); box-shadow: 0 3px 0 rgba(90, 0, 20, 0.85); }
+.gml-go small { font-size: 11px; font-weight: 500; opacity: 0.9; }
+.gml-go[aria-pressed="true"], .gml-soft[aria-pressed="true"] { outline: 2px solid #fff; outline-offset: 1px; }
+.gml-soft { color: #ffe9c8; background: rgba(255, 255, 255, 0.07); border: 1.5px solid rgba(255, 176, 46, 0.45); }
+.gml-soft.warn { color: #ffd0d6; border-color: rgba(255, 90, 110, 0.6); }
+.gml-go:active, .gml-soft:active { transform: scale(0.96); }
+
+.gml-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; color: rgba(255, 233, 200, 0.8); }
+.gml-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.gml-legend i { width: 16px; height: 3px; border-radius: 2px; background: var(--c); }
+.gml-info { font-size: 13.5px; line-height: 1.35; color: var(--amber2); }
+
+.gml-msg { flex: none; min-height: 0; padding: 0 14px; font-size: 12.5px; line-height: 1.3; color: rgba(255, 233, 200, 0.85); }
+.gml-msg:not(:empty) { padding: 0 14px 8px; }
+.gml-msg[data-tone="good"] { color: #9affc8; }
+.gml-msg[data-tone="bad"] { color: #ff9aaa; }
+
+/* breite Fenster: das Blatt rechts unten, etwas höher */
+@media (min-width: 760px) and (min-height: 560px) {
+  .gml-sheet { left: auto; right: 14px; width: 460px; }
+  .gml-body { max-height: min(46vh, 420px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gml-sheet, .gml.tapping .gml-sheet::after { animation: none; }
+  .gml-fab b::before, .gml-chat-dot { animation: none; }
+}

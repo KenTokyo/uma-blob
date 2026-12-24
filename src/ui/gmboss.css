@@ -1,0 +1,123 @@
+/* Die GM-Seite „Bosseditor“ (src/ui/gmboss.ts). Glaskarten, Stepper, Schalter, Reiter, Speicherkasten und Meldung kommen aus
+   gmbegegnungen.css + gmseite.css; hier nur das Neue: die 3D-Vorschau mit ihren Knöpfen, Zahlenzeilen mit Erklärung, Fähigkeiten, Planeten.
+   Handy zuerst: eine Spalte, große Tippflächen (mindestens 3.4 em der eigenen 1.4 em Schrift). Am Schreibtisch dieselbe Spalte, breiter. */
+
+.overlay.gm-boss { --c: #ff6a6a; }
+.overlay.gm-boss input, .overlay.gm-boss textarea { -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+
+/* ---- die Vorschau */
+.gbo-hero { --c: #ff6a6a; display: flex; flex-direction: column; gap: 0.7em; padding: 0.6em 0.6em 1em; overflow: hidden; }
+.gbo-stage {
+  position: relative; width: 100%; height: clamp(15em, 38vh, 24em); border-radius: 1.6em; cursor: pointer; touch-action: manipulation;
+  background: radial-gradient(ellipse at 50% 72%, rgba(255, 106, 106, 0.18), rgba(60, 20, 100, 0.35) 55%, rgba(8, 2, 20, 0.6) 100%);
+  border: 1px solid rgba(255, 160, 160, 0.28);
+}
+.gbo-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.gbo-stage.gbo-nogl { height: 5em; cursor: default; }
+.gbo-note { padding: 0 0.5em; font-size: 1.2em; font-weight: 600; line-height: 1.35; text-align: center; color: #ffe08a; }
+.gbo-note[hidden] { display: none; }
+.gbo-ctl { display: flex; flex-direction: column; gap: 0.6em; padding: 0 0.3em; }
+.gbo-cap { font-size: 1.25em; font-weight: 500; line-height: 1.35; text-align: center; opacity: 0.88; overflow-wrap: anywhere; }
+.gbo-cap b { font-weight: 700; color: #ffd0d0; }
+.gbo-ctlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.8em; }
+.gbo-ctl-l { font-size: 1.25em; font-weight: 700; color: #aaffea; }
+.gbo-ctlrow .gb-seg { flex: 0 1 auto; }
+.gbo-turn { margin-left: auto; }
+.gbo-turn.sel { border-color: rgba(122, 255, 216, 0.8); background: rgba(122, 255, 216, 0.14); }
+.gbo-poses { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.2em, 1fr)); gap: 0.45em; }
+.gbo-pose {
+  position: relative; min-width: 0; min-height: 3.4em; padding: 0 0.7em; border-radius: 999px; font-size: 1.3em; font-weight: 600; line-height: 1.1; color: #fff;
+  background: rgba(8, 2, 20, 0.4); border: 1.5px solid rgba(255, 255, 255, 0.2); transition: transform 0.25s var(--spring), background 0.2s;
+}
+/* eine Bewegung, die in der gezeigten Phase vorkommt: ein kleiner Punkt */
+.gbo-pose.in::after { content: ""; position: absolute; top: 0.45em; right: 0.6em; width: 0.45em; height: 0.45em; border-radius: 50%; background: #ffb0a0; box-shadow: 0 0 0.4em #ff6a6a; }
+.gbo-pose.sel { color: #2a0c18; background: linear-gradient(180deg, #ffc0b8, #ff7a7a); border-color: #ffe0dc; box-shadow: 0 0 0.8em rgba(255, 106, 106, 0.45); }
+.gbo-pose.sel.in::after { background: #2a0c18; box-shadow: none; }
+.gbo-pose:active { transform: scale(0.95); }
+
+/* ---- Karten und Zahlen */
+.gbo-card { --c: #ff6a6a; }
+.gbo-h { margin-top: 0.3em; font-size: 1.25em; font-weight: 700; letter-spacing: 0.03em; color: #aaffea; }
+.gbo-nums { display: flex; flex-direction: column; gap: 0.6em; min-width: 0; }
+.gbo-num { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5em 0.8em; min-width: 0; padding: 0.5em 0.5em 0.5em 0.9em; border-radius: 1.3em; background: rgba(8, 2, 20, 0.35); border: 1px solid rgba(255, 255, 255, 0.12); }
+.gbo-num.changed { border-color: rgba(255, 211, 90, 0.55); }
+.gbo-num.off { opacity: 0.45; }
+.gbo-ntxt { flex: 1 1 12em; min-width: 0; display: flex; flex-direction: column; gap: 0.2em; }
+.gbo-ntxt b { font-size: 1.4em; font-weight: 700; line-height: 1.15; }
+.gbo-ntxt small { font-size: 1.12em; font-weight: 500; line-height: 1.3; opacity: 0.85; }
+.gbo-ntxt em { font-style: normal; font-weight: 700; color: #ffe08a; white-space: nowrap; }
+.gbo-lim { white-space: nowrap; opacity: 0.65; }
+.gbo-num .gb-step { flex: none; margin-left: auto; }
+.gbo-num .gb-val { min-width: 4.2em; font-size: 1.5em; }
+
+/* Phase 1: beginnt beim Auftritt (statt eines Auslösers) */
+.gbo-start { display: flex; align-items: center; gap: 0.6em; padding: 0.6em 0.9em; border-radius: 1.2em; font-size: 1.4em; font-weight: 700; color: #ffd0d0; background: rgba(255, 106, 106, 0.12); border: 1px dashed rgba(255, 160, 160, 0.6); }
+.gbo-start i { font-style: normal; color: #ff8a8a; }
+
+/* ---- Fähigkeiten */
+.gbo-fa { display: flex; flex-direction: column; gap: 0.7em; padding: 0.7em 0.8em 0.9em; }
+.gbo-fahead { display: flex; align-items: flex-start; gap: 0.8em; min-width: 0; }
+.gbo-fahead .gb-badge { width: 2em; height: 2em; font-size: 1.5em; }
+.gbo-order { flex-wrap: nowrap; align-items: center; }
+.gbo-order .gbo-show { flex: 1 1 auto; }
+.gbo-fa .gb-mod { min-height: 4.8em; }
+
+/* ---- Planeten */
+.gbo-planets { display: flex; flex-direction: column; gap: 0.7em; }
+.gbo-pl { display: flex; flex-direction: column; gap: 0.6em; padding: 0.6em 0.7em 0.8em; }
+.gbo-pl.off { opacity: 0.72; }
+.gbo-plhead { display: flex; align-items: center; gap: 0.8em; min-width: 0; }
+.gbo-plhead .gb-switch { flex: none; padding: 0.4em 0.5em; gap: 0.5em; }
+.gbo-plhead .gb-switch b { font-size: 1.25em; min-width: 2em; }
+.gbo-ball { flex: none; width: 3.6em; height: 3.6em; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff 0, var(--a) 24%, var(--b) 100%); border: 1.5px solid #2a0c38; box-shadow: 0 0 0.8em color-mix(in srgb, var(--a) 45%, transparent); }
+
+/* ---- der erste Aufbau springt herein */
+.gs-col.first .gbo-hero { animation: lob-pop 0.5s var(--spring) 0.25s backwards; }
+
+@media (min-width: 880px) and (min-height: 560px) {
+  .gbo-stage { height: clamp(18em, 44vh, 28em); }
+  .gbo-planets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gbo-pose:hover { border-color: #dffff6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs-col.first .gbo-hero { animation: none; }
+}
+
+/* ---- Boss-Sammlung (Gespräch 1, Bosseditor): Karten oben, „Kopieren“ nimmt den aktuellen Boss mit allem */
+.gbo-sammlung { display: flex; flex-direction: column; gap: 0.7em; }
+.gbo-bosslist { display: grid; grid-template-columns: 1fr; gap: 0.55em; }
+.gbo-bcard {
+  display: flex; align-items: center; gap: 0.7em; min-width: 0; min-height: 3.4em; padding: 0.55em 0.8em; border-radius: 1.2em; text-align: left; color: #fff;
+  background: rgba(8, 2, 20, 0.4); border: 1.5px solid rgba(255, 255, 255, 0.16); transition: transform 0.25s var(--spring), border-color 0.2s, background 0.2s;
+}
+.gbo-bcard .gb-htxt { flex: 1 1 auto; min-width: 0; }
+.gbo-bcard .gb-htxt b { display: block; font-size: 1.35em; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.gbo-bcard .gb-htxt small { display: block; font-size: 1.08em; font-weight: 500; line-height: 1.3; opacity: 0.78; overflow-wrap: anywhere; }
+.gbo-bcard em { flex: none; font-style: normal; font-size: 1.02em; font-weight: 700; opacity: 0.7; white-space: nowrap; }
+.gbo-bcard.sel { border-color: #ffb0a0; background: linear-gradient(135deg, rgba(255, 106, 106, 0.24), rgba(122, 255, 216, 0.08)); box-shadow: 0 0 0.8em rgba(255, 106, 106, 0.22); }
+.gbo-bcard.sel em { opacity: 1; color: #ffd0d0; }
+.gbo-bcard:active { transform: scale(0.98); }
+.gbo-bossrow { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.gbo-bossrow .gb-btn { flex: 1 1 7em; min-height: 3.2em; justify-content: center; }
+.gbo-bossrow .gb-add { border-color: rgba(122, 255, 216, 0.65); background: rgba(122, 255, 216, 0.1); }
+
+/* ---- Phänotyp: sechs Plätze in der Farbe der gewählten Veränderung */
+.gbo-pheno { display: flex; flex-direction: column; gap: 0.7em; }
+.gbo-slot { display: flex; flex-direction: column; gap: 0.55em; padding: 0.65em 0.75em 0.8em; border-left: 0.28em solid var(--c, rgba(255,255,255,0.2)); }
+.gbo-slot.on { box-shadow: inset 0 0 1.2em color-mix(in srgb, var(--c) 16%, transparent); }
+.gbo-slotdot { flex: none; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--c, #7a6a86); border: 1.5px solid rgba(255, 255, 255, 0.55); box-shadow: 0 0 0.6em color-mix(in srgb, var(--c) 55%, transparent); }
+.gbo-slot:not(.on) .gbo-slotdot { background: transparent; border-style: dashed; box-shadow: none; }
+.gbo-slot .gb-num { padding: 0.4em 0.5em 0.4em 0.8em; }
+.gbo-slot .gb-hint { margin: 0; }
+.gbo-adds { display: flex; flex-direction: column; gap: 0.6em; }
+
+@media (min-width: 880px) and (min-height: 560px) {
+  .gbo-bosslist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gbo-pheno { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .gbo-pheno > .gb-btn { grid-column: 1 / -1; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .gbo-bcard:hover { border-color: #dffff6; }
+}

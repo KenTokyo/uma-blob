@@ -1,0 +1,95 @@
+/* Die GM-Seite „Kampfanalyse“ (src/ui/gmkampf.ts), auf gm.css, gmregler.css (Regler, Auswahllisten) und den Bedienelementen aus
+   gmbegegnungen.css (Reiter, Knöpfe, Schalter, Meldung): derselbe Raum, Orange als Akzent. Alle Größen in em der Grundgröße des Overlays (9,5–11,5 px auf dem Handy), also auf dem
+   Handy hochkant und am Tisch dasselbe Bild in anderer Größe. Keine Schleifen; nur der erste Aufbau springt herein (`.gk-col.first`).
+   Geprüft von tools/kampfanalyse-check.mts. */
+
+.overlay.gm-kampf { --c: #ffc062; }
+.overlay.gm-kampf input { -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+
+.gk-pad { padding: 0; }
+.gk-empty { padding: 1.2em 0.8em; }
+
+/* ---- die Auswahlliste „Lauf“ / „Einzelner Kampf“ in einer eigenen Karte */
+.gk-wahl > .gb-in { padding-top: 1.1em; padding-bottom: 1.1em; }
+.gk-wahl .gb-num > span small { margin-left: 0.3em; }
+
+/* ---- der gewählte Lauf: Kopf mit Ergebnis-Marke, Planet und Zeit, Kurzwerte; darunter die Auswertung */
+.gk-run.open { --c: #ffc062; }
+.gk-kopf { display: flex; align-items: center; gap: 0.9em; min-width: 0; min-height: 6.2em; padding: 0.8em 1em 0.8em 0.9em; color: #fff; }
+.gk-run .gb-htxt b small { margin-left: 0.3em; }
+.gk-end {
+  flex: none; display: grid; place-items: center; min-width: 6.6em; min-height: 2.6em; padding: 0 0.7em; border-radius: 999px;
+  font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.3em; line-height: 1; color: #fff; text-shadow: 0 1px 3px rgba(20, 4, 34, 0.7);
+  background: rgba(255, 255, 255, 0.12); border: 1.5px solid rgba(255, 255, 255, 0.4);
+}
+.gk-end.sieg { background: rgba(122, 255, 170, 0.22); border-color: #8dffb8; }
+.gk-end.niederlage { background: rgba(255, 90, 120, 0.24); border-color: #ff8aa8; }
+.gk-end.abbruch { background: rgba(255, 211, 90, 0.18); border-color: #ffd35a; }
+.gk-end.laeuft { background: rgba(122, 200, 255, 0.2); border-color: #8fd8ff; }
+
+/* ---- die Auswertung eines Laufs */
+.gk-detail { display: flex; flex-direction: column; gap: 1.4em; min-width: 0; }
+.gk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5em; }
+.gk-stat { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; padding: 0.55em 0.7em; border-radius: 1.1em; background: rgba(8, 2, 20, 0.45); border: 1px solid rgba(255, 192, 98, 0.35); }
+.gk-stat small { font-size: 1.1em; font-weight: 600; opacity: 0.75; }
+.gk-stat b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.75em; line-height: 1.05; color: #ffe2b0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gk-sec { display: flex; flex-direction: column; gap: 0.7em; min-width: 0; }
+.gk-sec h4, .gk-h3 { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.75em; line-height: 1.1; color: #ffe6c0; text-shadow: 0 2px 4px rgba(20, 4, 34, 0.7); }
+.gk-h3 { font-size: 2em; }
+.gk-sec h4 small, .gk-h3 small { font-family: Fredoka, sans-serif; font-weight: 600; font-size: 0.66em; opacity: 0.72; }
+
+/* der Verlauf: eine Fläche je Sekunde, Schnitt gestrichelt, Spitze als Punkt, Abschnittsgrenzen als feine Linien */
+.gk-graph { display: flex; flex-direction: column; gap: 0.4em; margin: 0; }
+.gk-svg { display: block; width: 100%; height: 12em; border-radius: 1.1em; background: rgba(8, 2, 20, 0.55); border: 1px solid rgba(255, 192, 98, 0.35); }
+.gk-g-base { stroke: rgba(255, 255, 255, 0.3); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gk-g-sec { stroke-width: 1; stroke-opacity: 0.55; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.gk-g-area { fill: rgba(255, 176, 46, 0.55); stroke: #ffc062; stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.gk-g-avg { stroke: #7affd8; stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; }
+.gk-g-peak { fill: #ff5f8f; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.gk-axis { display: flex; justify-content: space-between; gap: 0.6em; font-size: 1.1em; font-weight: 600; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.gk-axis span:nth-child(2) { text-align: center; }
+.gk-k-avg, .gk-k-peak { display: inline-block; width: 1.2em; height: 0; margin-right: 0.3em; vertical-align: 0.25em; border-top: 2px dashed #7affd8; }
+.gk-k-peak { width: 0.7em; height: 0.7em; vertical-align: -0.05em; border: 1.5px solid #fff; border-radius: 50%; background: #ff5f8f; }
+
+/* Balken: Name und Wert oben, der Balken, ein Zusatz darunter */
+.gk-bars { display: flex; flex-direction: column; gap: 0.7em; margin: 0; padding: 0; list-style: none; }
+.gk-bar { --c: #ffc062; display: flex; flex-direction: column; gap: 0.25em; min-width: 0; }
+.gk-bar-t { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; min-width: 0; }
+.gk-bar-t b { min-width: 0; font-size: 1.3em; font-weight: 700; overflow-wrap: anywhere; }
+.gk-bar-t b em { font-style: normal; font-weight: 600; font-size: 0.82em; opacity: 0.7; }
+.gk-bar-t span { flex: none; font-size: 1.2em; font-weight: 700; color: #ffe2b0; font-variant-numeric: tabular-nums; }
+.gk-bar-b { height: 1.1em; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); }
+.gk-bar-b i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #2a0c38), var(--c)); box-shadow: 0 0 0.6em color-mix(in srgb, var(--c) 50%, transparent); transition: width 0.25s ease; }
+.gk-bar small { font-size: 1.08em; font-weight: 500; opacity: 0.72; }
+
+.gk-cause { font-size: 1.45em; font-weight: 700; line-height: 1.3; }
+.gk-cause small { font-size: 0.8em; font-weight: 500; opacity: 0.75; }
+.gk-cause.niederlage { color: #ffb8c8; }
+.gk-cause.sieg { color: #a8ffcc; }
+.gk-chips { display: flex; flex-wrap: wrap; gap: 0.45em; }
+.gk-chip { display: inline-flex; align-items: center; gap: 0.4em; padding: 0.3em 0.75em 0.3em 0.45em; border-radius: 999px; font-size: 1.2em; font-weight: 700; background: color-mix(in srgb, var(--c) 20%, rgba(20, 4, 34, 0.7)); border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); }
+.gk-chip i { width: 0.9em; height: 0.9em; border-radius: 50%; background: var(--c); }
+
+/* ---- der Schnelltest */
+.gk-setup > .gb-in { padding-top: 1.2em; }
+.gk-presets { flex-wrap: wrap; margin-top: 0.3em; }
+.gk-zufall { align-self: flex-start; margin-top: 0.3em; }
+.gk-go { color: #3a1600; background: linear-gradient(180deg, #ffe0a8, #ffb02e); border-color: #fff0d0; text-shadow: none; box-shadow: 0 0 1.2em rgba(255, 176, 46, 0.4); }
+.gk-progress { display: flex; flex-direction: column; gap: 0.4em; }
+.gk-progress .gk-bar-b { --c: #ffc062; height: 1.5em; }
+.gk-progress small { font-size: 1.2em; font-weight: 600; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.gk-result { --c: #ffc062; border-color: rgba(255, 192, 98, 0.6); }
+.gk-result > .gb-in { padding-top: 1.2em; }
+.gk-result .gk-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---- der erste Aufbau springt herein */
+.gk-col.first .gb-tabs { animation: lob-pop 0.5s var(--spring) 0.3s backwards; }
+.gk-col.first .gb-pane > * { animation: lob-pop 0.45s var(--spring) 0.4s backwards; }
+
+@media (max-width: 360px) {
+  .gk-result .gk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 880px) and (min-height: 560px) {
+  .gk-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .gk-svg { height: 15em; }
+}

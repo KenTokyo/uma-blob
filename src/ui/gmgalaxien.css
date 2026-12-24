@@ -1,0 +1,46 @@
+/* Overnight 01: GM-Seite Galaxien & Planetensterne */
+.gx-mark { font-style: normal; font-size: 0.62em; letter-spacing: 0.06em; padding: 0.15em 0.45em; border-radius: 999px; background: rgba(180, 108, 255, 0.18); color: #e3c8ff; border: 1px solid rgba(180, 108, 255, 0.45); vertical-align: middle; }
+.gx-gcard { border-left: 3px solid var(--gc, #b46cff); }
+.gx-gcard.gx-off { opacity: 0.72; filter: saturate(0.55); }
+.gx-ghead { display: flex; gap: 0.7em; align-items: center; }
+.gx-ghead h3 { margin: 0; }
+.gx-ghead small { color: #b8b0d0; }
+.gx-swatch { flex: none; width: 2.1em; height: 2.1em; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--a), var(--b) 55%, var(--c) 80%, #08031a); box-shadow: 0 0 0.8em var(--a); }
+.gx-gline, .gx-gplanets { margin: 0.45em 0 0; font-size: 0.92em; color: #d8d0ee; }
+.gx-gplanets { display: flex; flex-wrap: wrap; gap: 0.3em; }
+.gx-gplanets span { padding: 0.12em 0.5em; border-radius: 999px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); }
+.gx-gactions { display: flex; flex-wrap: wrap; gap: 0.35em; margin-top: 0.6em; }
+.gx-mini { padding: 0.35em 0.6em; min-height: 2em; font-size: 0.82em; }
+.gx-danger { border-color: rgba(255, 106, 106, 0.45); color: #ffb4b4; }
+.gx-warnbox { border-color: rgba(255, 170, 74, 0.45); }
+.gx-warns { margin: 0.2em 0 0; padding-left: 1.1em; color: #ffd6a4; }
+.gx-ok { color: #9affc8; }
+.gx-editbox .gb-field, .gx-addbox .gb-field { margin-top: 0.45em; }
+.gx-fieldrow { display: flex; flex-wrap: wrap; gap: 0.8em; align-items: end; margin-top: 0.5em; }
+.gx-check { display: inline-flex; align-items: center; gap: 0.4em; font-size: 0.9em; }
+.gx-num { width: 5em; }
+.gx-colors { display: flex; flex-wrap: wrap; gap: 0.7em; margin-top: 0.5em; }
+.gx-col { display: inline-flex; flex-direction: column; gap: 0.2em; font-size: 0.78em; color: #c8c0e0; }
+.gx-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(12em, 1fr)); gap: 0.35em; margin-top: 0.4em; }
+.gx-mslist { display: grid; gap: 0.35em; }
+.gx-ms { margin: 0; }
+.gx-preview { border-color: rgba(180, 108, 255, 0.5); }
+.gx-tools { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.gx-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(13em, 1fr)); gap: 0.5em; align-items: end; }
+.gx-f { display: flex; flex-direction: column; gap: 0.2em; font-size: 0.82em; color: #cfc8e6; }
+.gx-search { margin: 0; }
+.gx-tablewrap { overflow-x: auto; margin-top: 0.6em; }
+.gx-table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+.gx-table th, .gx-table td { padding: 0.45em 0.5em; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-align: left; vertical-align: middle; }
+.gx-table th { color: #d9ccff; font-weight: 700; }
+.gx-empty { color: #b8b0d0; font-style: italic; }
+.gx-sum p { margin: 0.35em 0; }
+.gx-pill { display: inline-block; padding: 0.15em 0.5em; border-radius: 999px; background: rgba(255, 255, 255, 0.06); margin: 0.15em; font-size: 0.85em; }
+.gx-pill.on { border: 1px solid rgba(122, 255, 216, 0.45); color: #b8ffe8; }
+.gx-testrow { display: flex; flex-wrap: wrap; gap: 0.35em; }
+.gx-milestones { margin: 0.3em 0; padding-left: 1.1em; }
+
+/* Overnight 01: Sets/Begegnungen im Katalog de-/aktivierbar */
+.gx-gcard.gx-ov-off { opacity: 0.6; }
+.gx-ov-bonus { display: block; margin: 0.25em 0 0.5em; opacity: 0.85; }
+.gx-gcard .gx-mini { margin-top: 0.4em; align-self: flex-start; }

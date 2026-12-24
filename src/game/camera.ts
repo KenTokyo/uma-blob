@@ -1,9 +1,16 @@
-/** A steep, narrow lens that keeps the same slice of ground on every screen, follows with weight and shakes on impact. */
+/** A steep, narrow lens that keeps the same (wide) slice of ground on every screen, follows with weight and shakes on impact. */
 import * as THREE from 'three';
 import { clamp, damp, noise2 } from '../core/math.ts';
 import { HALF_X, HALF_Z } from './layout.ts';
 
 const PITCH = (53 * Math.PI) / 180;
+/** Gespräch 7 (Lowkey): the lens sees this many times as much ground in each direction (13.2 → ~21.9 wide, 19.5 → ~32.4 deep at the
+ * least). Close-ups (level-up, encore) divide by it, so they keep their old framing. */
+export const SICHT = 1.66;
+/** at least this much ground across and in depth at the focus, on every screen */
+const MIN_W = 13.2 * SICHT, MIN_D = 19.5 * SICHT;
+/** the farthest the game pulls back (split, an encore's wide parts) – the far plane must reach the top edge of the ground then */
+const MAX_ZOOM = 1.45;
 
 export class Rig {
   readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 200);
@@ -25,9 +32,13 @@ export class Rig {
     const cam = this.camera;
     cam.aspect = w / h;
     const tan = Math.tan((cam.fov * Math.PI) / 360);
-    this.base = Math.max(13.2 / (2 * tan * cam.aspect), (19.5 * Math.sin(PITCH)) / (2 * tan));
+    this.base = Math.max(MIN_W / (2 * tan * cam.aspect), (MIN_D * Math.sin(PITCH)) / (2 * tan));
     this.viewW = 2 * this.base * tan * cam.aspect;
     this.viewH = (2 * this.base * tan) / Math.sin(PITCH);
+    // the far plane: the picture's top edge meets the ground at (height / sin(pitch − half fov)) along that ray; along the view axis that
+    // is × cos(half fov). Plus room for tall rim decor, and never nearer than before.
+    const half = (cam.fov * Math.PI) / 360, d = this.base * MAX_ZOOM;
+    cam.far = Math.max(200, ((d * Math.sin(PITCH)) / Math.sin(PITCH - half)) * Math.cos(half) * 1.25 + 20);
     cam.updateProjectionMatrix();
   }
 

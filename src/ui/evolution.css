@@ -1,0 +1,204 @@
+/* Gespräch 6 (Lowkey Skilltree): der Bereich „Evolution“ – Zellnetz (Canvas), Leiste mit Punkten/DNA, Detailblatt, Tooltip.
+   Handy zuerst, alles in em; in Schleifen bewegen sich nur transform und opacity. */
+.overlay.evolution { --evo: #9aff6a; }
+.evo-feld { position: absolute; inset: 0; overflow: hidden; }
+.evo-netz { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+.evo-netz:active { cursor: grabbing; }
+
+/* ---- oben: zurück, Titel, DNA */
+.evo-top { position: absolute; left: 0; right: 0; top: 0; gap: 1em; pointer-events: none; background: linear-gradient(180deg, rgba(14, 3, 28, 0.9) 45%, rgba(14, 3, 28, 0)); padding-bottom: 0.6em; }
+.evo-top > * { pointer-events: auto; }
+.evo-top .pg-back { flex: none; }
+.evo-titel { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2em; min-width: 0; }
+.evo-titel h1 {
+  margin: 0; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 2.5em; line-height: 1; color: #f4ffe9;
+  text-shadow: 0 0.12em 0 rgba(20, 4, 34, 0.7), 0 0 0.6em color-mix(in srgb, var(--evo) 45%, transparent);
+}
+.evo-konto {
+  display: inline-flex; align-items: center; gap: 0.35em; margin: 0; padding: 0.2em 0.8em 0.2em 0.5em; border-radius: 999px; color: #eaffdc;
+  background: rgba(10, 2, 22, 0.62); border: 1.5px solid color-mix(in srgb, var(--evo) 55%, transparent); box-shadow: 0 0 0.8em color-mix(in srgb, var(--evo) 25%, transparent);
+}
+.evo-konto b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.65em; line-height: 1; font-variant-numeric: tabular-nums; }
+.evo-konto small { font-size: 1.1em; font-weight: 700; opacity: 0.75; }
+.evo-dna { width: 1.7em; height: 1.7em; flex: none; color: var(--evo); }
+
+/* ---- Leiste: freie Punkte, Punkt kaufen (DNA), Neu verteilen */
+.evo-leiste {
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 1.2em); right: calc(env(safe-area-inset-right, 0px) + 1.2em);
+  top: calc(var(--safe-t) + 6.7em); z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6em;
+  pointer-events: none;
+}
+.evo-leiste > * { pointer-events: auto; }
+.evo-punkte {
+  display: inline-flex; align-items: center; gap: 0.4em; margin: 0; padding: 0.35em 0.9em 0.35em 0.6em; border-radius: 999px; color: #eaffdc; white-space: nowrap;
+  background: rgba(10, 2, 22, 0.68); border: 1.5px solid rgba(154, 255, 106, 0.42); box-shadow: 0 0.3em 1em rgba(8, 2, 18, 0.45);
+}
+.evo-punkt-ico { width: 1.7em; height: 1.7em; flex: none; color: var(--evo); }
+.evo-punkte b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.75em; line-height: 1; color: #f6ffd9; font-variant-numeric: tabular-nums; }
+.evo-punkte small { font-size: 1.05em; font-weight: 600; opacity: 0.78; }
+.evo-kaufp, .evo-neu {
+  min-height: 3.4em; padding: 0.3em 1.1em; border-radius: 999px; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.35em; line-height: 1; color: #14260a;
+  border: 1.5px solid #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--evo) 35%, #fff), var(--evo));
+  box-shadow: 0 0.3em 0.9em rgba(10, 2, 22, 0.45), 0 0 0.8em color-mix(in srgb, var(--evo) 35%, transparent); transition: transform 0.22s var(--spring); touch-action: manipulation;
+}
+.evo-kaufp:active, .evo-neu:active { transform: scale(0.95); }
+.evo-kaufp[disabled], .evo-neu[disabled] { color: rgba(255, 255, 255, 0.55); background: rgba(10, 2, 22, 0.5); border-color: rgba(255, 255, 255, 0.18); box-shadow: none; }
+.evo-neu { color: #f4ffe9; background: rgba(18, 6, 38, 0.8); border-color: rgba(255, 255, 255, 0.28); font-family: Fredoka, sans-serif; font-weight: 700; font-size: 1.15em; }
+.evo-neu.bestaetigen { color: #2a0a10; background: linear-gradient(180deg, #ffd0cf, #ff8a8a); border-color: #fff; }
+.evo-kaufp.nein, .evo-neu.nein, .evo-knopf.nein { animation: evo-nein 0.36s ease; }
+
+.evo-hilfe {
+  position: absolute; left: 50%; bottom: calc(var(--safe-b) + 1.6em); margin: 0; padding: 0.6em 1.2em; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  font-size: 1.2em; font-weight: 600; color: #f0ffe6; background: rgba(10, 2, 22, 0.62); border: 1px solid rgba(154, 255, 106, 0.32);
+  transform: translateX(-50%); transition: opacity 0.6s ease, transform 0.6s ease; animation: lob-drop 0.6s var(--spring) 0.4s backwards;
+}
+.evo-hilfe.weg { opacity: 0; transform: translateX(-50%) translateY(0.8em); }
+
+/* ---- Hover-Tooltip (Desktop) */
+.evo-tipp {
+  position: absolute; z-index: 6; max-width: 24em; padding: 0.6em 0.9em; border-radius: 1em; pointer-events: none; display: flex; flex-direction: column; gap: 0.15em;
+  color: #f4ffe9; background: rgba(12, 3, 26, 0.94); border: 1.5px solid rgba(154, 255, 106, 0.38); box-shadow: 0 0.4em 1.4em rgba(6, 1, 14, 0.6); font-size: 1.15em;
+}
+.evo-tipp[hidden] { display: none; }
+.evo-tipp b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.35em; line-height: 1.1; }
+.evo-tipp small { opacity: 0.82; font-weight: 600; }
+.evo-tipp em { font-style: normal; opacity: 0.66; font-size: 0.92em; }
+
+/* ---- Zoom */
+.evo-zoom { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 1.2em); bottom: calc(var(--safe-b) + 5.2em); display: flex; flex-direction: column; gap: 0.6em; transition: opacity 0.25s ease; }
+.evo-zoom button {
+  border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--evo) 60%, #fff 10%); color: #f4ffe9;
+  font-family: "Lilita One", Fredoka, sans-serif; line-height: 1; touch-action: manipulation;
+  background: radial-gradient(circle at 30% 25%, rgba(154, 255, 106, 0.28), rgba(30, 8, 50, 0.86) 70%); box-shadow: 0 0.4em 1em rgba(10, 2, 22, 0.5);
+  font-size: 1.9em; width: 2.3em; height: 2.3em; transition: transform 0.25s var(--spring);
+}
+.evo-zoom button:active { transform: scale(0.9); }
+
+/* ---- Detailblatt: Handy unten, breit rechts */
+.evo-blatt {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; max-height: 60%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 0 calc(env(safe-area-inset-right, 0px) + 0.8em) calc(var(--safe-b) + 0.8em) calc(env(safe-area-inset-left, 0px) + 0.8em);
+  animation: evo-hoch 0.42s var(--spring) both;
+}
+.evo-blatt[hidden] { display: none; }
+.evo-blatt::-webkit-scrollbar { display: none; }
+.evo-feld.blatt-offen .evo-zoom { opacity: 0; pointer-events: none; }
+.evo-feld.blatt-offen .evo-hilfe { opacity: 0; }
+
+.evo-karte {
+  position: relative; display: flex; flex-direction: column; gap: 0.85em; padding: 1.3em 1.3em 1.1em; border-radius: 2em; color: #f6f0ff;
+  background:
+    radial-gradient(80% 60% at 20% 0%, color-mix(in srgb, var(--z) 20%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(40, 16, 70, 0.97), rgba(20, 6, 40, 0.98));
+  border: 1.5px solid color-mix(in srgb, var(--z) 60%, transparent);
+  box-shadow: 0 -0.4em 2em rgba(10, 2, 22, 0.55), 0 0 1.6em color-mix(in srgb, var(--z) 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.evo-karte[data-art="hybrid"] { border-color: color-mix(in srgb, var(--z) 55%, var(--z2, #fff) 45%); }
+.evo-kk { position: relative; padding-right: 4em; }
+.evo-sym-box {
+  width: 3.4em; height: 3.4em; display: grid; place-items: center; float: left; margin: 0.1em 0.7em 0.2em 0; color: #140a26; border-radius: 1em;
+  background: linear-gradient(160deg, #fff, color-mix(in srgb, var(--z) 75%, #fff)); box-shadow: 0 0 1em color-mix(in srgb, var(--z) 45%, transparent);
+}
+.evo-sym-box.art-synergie, .evo-sym-box.art-hybrid { border-radius: 0.9em; clip-path: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+.evo-sym-box.art-ultimativ { border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--z) 55%, color-mix(in srgb, var(--z) 45%, #1a0630)); color: #fff; }
+.evo-sym { width: 2.2em; height: 2.2em; display: block; }
+.evo-zweig { margin: 0; font-size: 1.05em; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: color-mix(in srgb, var(--z) 75%, #fff); padding-top: 0.25em; }
+.evo-kk h2 { margin: 0.12em 0 0.2em; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 2.3em; line-height: 1.02; text-shadow: 0 0 0.5em color-mix(in srgb, var(--z) 45%, transparent); }
+.evo-stufe { display: flex; align-items: center; gap: 0.6em; margin: 0; font-size: 1.25em; opacity: 0.95; clear: both; }
+.evo-stufe b { font-variant-numeric: tabular-nums; }
+.evo-pips { display: inline-flex; gap: 0.3em; }
+.evo-pips i { width: 1.4em; height: 0.5em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); border: 1px solid color-mix(in srgb, var(--z) 45%, transparent); }
+.evo-pips i.an { background: linear-gradient(90deg, #fff, var(--z)); box-shadow: 0 0 0.5em var(--z); }
+.evo-zu {
+  position: absolute; top: -0.2em; right: -0.3em; width: 3.5em; height: 3.5em; display: grid; place-items: center; border-radius: 50%; color: #fff; z-index: 2;
+  background: rgba(10, 2, 22, 0.5); border: 1.5px solid rgba(255, 255, 255, 0.25); touch-action: manipulation;
+}
+.evo-zu svg { width: 1.5em; height: 1.5em; }
+.evo-text { margin: 0; font-size: 1.32em; line-height: 1.4; opacity: 0.94; }
+.evo-wirk { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55em; margin: 0; }
+.evo-wirk div { padding: 0.5em 0.75em; border-radius: 1em; background: rgba(10, 2, 22, 0.42); border: 1px dashed color-mix(in srgb, var(--z) 35%, transparent); }
+.evo-wirk dt { font-size: 1em; opacity: 0.7; }
+.evo-wirk dd { margin: 0.12em 0 0; font-size: 1.16em; font-weight: 700; color: color-mix(in srgb, var(--z) 50%, #fff); line-height: 1.28; }
+.evo-vorschau h3, .evo-voraus h3, .evo-bedingung-box h3, .evo-pfade h3 { margin: 0 0 0.45em; font-size: 1.02em; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.72; }
+.evo-helden { display: flex; gap: 0.4em; margin-bottom: 0.5em; }
+.evo-held {
+  flex: 1; min-height: 3em; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--h) 50%, transparent); color: #fff; touch-action: manipulation;
+  font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.15em; background: rgba(10, 2, 22, 0.45);
+}
+.evo-held.an { color: #1a0a2c; background: linear-gradient(180deg, color-mix(in srgb, var(--h) 40%, #fff), var(--h)); box-shadow: 0 0 0.8em color-mix(in srgb, var(--h) 45%, transparent); }
+.evo-vorschau ul, .evo-voraus ul, .evo-pfade ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35em; }
+.evo-vorschau li { display: grid; grid-template-columns: 1fr auto auto auto; align-items: baseline; gap: 0.6em; padding: 0.45em 0.8em; border-radius: 0.9em; background: rgba(10, 2, 22, 0.38); font-size: 1.25em; }
+.evo-vorschau li span { opacity: 0.85; }
+.evo-vorschau li b { font-variant-numeric: tabular-nums; }
+.evo-vorschau li b.neu { color: color-mix(in srgb, var(--z) 60%, #fff); text-shadow: 0 0 0.5em color-mix(in srgb, var(--z) 55%, transparent); }
+.evo-vorschau li i { font-style: normal; opacity: 0.6; }
+.evo-vorschau ul.gesamt li { grid-template-columns: 1fr auto; }
+.evo-voraus button, .evo-vz {
+  display: flex; align-items: center; gap: 0.6em; width: 100%; min-height: 3em; padding: 0.25em 0.85em; border-radius: 0.95em; text-align: left; color: #fff;
+  font: inherit; font-size: 1.2em; background: rgba(10, 2, 22, 0.38); border: 1.5px solid transparent; touch-action: manipulation;
+}
+.evo-voraus li.ok button, .evo-voraus li.ok .evo-vz { border-color: rgba(150, 255, 170, 0.42); }
+.evo-voraus li.fehlt button, .evo-voraus li.fehlt .evo-vz { border-color: rgba(255, 110, 130, 0.55); }
+.evo-voraus em { font-style: normal; font-weight: 700; width: 1.3em; text-align: center; }
+.evo-voraus li.ok em { color: #9affb0; }
+.evo-voraus li.fehlt em { color: #ff8a9a; }
+.evo-voraus small { opacity: 0.7; }
+.evo-wurzel { margin: 0; font-size: 1.18em; opacity: 0.75; }
+.evo-bedingung-box { padding: 0.7em 0.85em; border-radius: 1.05em; background: rgba(10, 2, 22, 0.34); border: 1px solid color-mix(in srgb, var(--z) 26%, transparent); }
+.evo-bedingung { margin: 0; font-size: 1.15em; line-height: 1.36; opacity: 0.9; }
+.evo-schwelle { margin-top: 0.55em; display: flex; flex-direction: column; gap: 0.32em; }
+.evo-schwelle-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; font-size: 1.08em; opacity: 0.88; }
+.evo-schwelle-kopf b { font-variant-numeric: tabular-nums; color: #fff; }
+.evo-schwelle p { margin: 0; font-size: 1.08em; opacity: 0.82; line-height: 1.3; }
+.evo-balken { height: 0.7em; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; border: 1px solid color-mix(in srgb, var(--z) 38%, transparent); }
+.evo-balken i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--z) 55%, #fff), var(--z)); box-shadow: 0 0 0.6em var(--z); transition: width 0.4s var(--spring, ease); }
+.evo-schwelle[data-voll="1"] .evo-balken i { background: linear-gradient(90deg, #fff, var(--z)); }
+.evo-pfade li { display: grid; grid-template-columns: 5.5em 1fr auto; align-items: center; gap: 0.6em; font-size: 1.18em; }
+.evo-pfade li b { font-variant-numeric: tabular-nums; }
+.evo-pfade .evo-balken { height: 0.55em; }
+.evo-kauf { display: flex; flex-direction: column; gap: 0.55em; }
+.evo-preis { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.35em 1em; margin: 0; font-size: 1.14em; }
+.evo-preis span { opacity: 0.8; font-size: 0.92em; }
+.evo-knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5em; min-height: 3.2em; padding: 0 1.2em; border-radius: 999px; touch-action: manipulation;
+  font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.5em; color: #14260a; border: 1.5px solid #fff;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--z) 35%, #fff), var(--z)); box-shadow: 0 0.3em 1em color-mix(in srgb, var(--z) 45%, transparent);
+  transition: transform 0.25s var(--spring);
+}
+.evo-knopf .evo-punkt-ico { color: #14260a; width: 1.25em; height: 1.25em; }
+.evo-knopf:active { transform: scale(0.95); }
+.evo-knopf[disabled] { color: rgba(255, 255, 255, 0.72); background: rgba(10, 2, 22, 0.5); border-color: rgba(255, 255, 255, 0.2); box-shadow: none; }
+.evo-karte.kern .evo-kauf { margin-top: 0.2em; }
+
+/* der Punkt an der Lobby-Kachel */
+.lob-tile .evo-punkt {
+  position: absolute; top: -0.6em; right: 0.7em; z-index: 2; min-width: 1.9em; height: 1.9em; padding: 0 0.45em; display: grid; place-items: center; border-radius: 999px;
+  font-style: normal; font-weight: 700; font-size: 1em; line-height: 1; color: #14260a; background: linear-gradient(180deg, #e4ffb8, #7fe84a);
+  border: 1.5px solid #fff; box-shadow: 0 0.2em 0.6em rgba(127, 232, 74, 0.6); pointer-events: none; animation: evo-puls 1.6s ease-in-out infinite;
+}
+
+@keyframes evo-hoch { from { opacity: 0; transform: translateY(2.4em); } to { opacity: 1; transform: none; } }
+@keyframes evo-nein { 0%, 100% { transform: none; } 25% { transform: translateX(-0.35em); } 75% { transform: translateX(0.35em); } }
+@keyframes evo-puls { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+
+/* breiter: Blatt rechts, das Netz bleibt links frei */
+@media (min-width: 720px) {
+  .overlay.evolution { font-size: 12px; font-size: clamp(11px, min(1.05vw, calc((100dvh - var(--safe-t) - var(--safe-b)) * 0.0152)), 14px); }
+  .evo-blatt { left: auto; top: calc(var(--safe-t) + 10.4em); right: calc(env(safe-area-inset-right, 0px) + 1.2em); bottom: calc(var(--safe-b) + 1.2em); width: 35em; max-height: none; padding: 0; animation-name: evo-rein; }
+  .evo-karte { min-height: 100%; }
+  .evo-leiste { justify-content: flex-end; top: calc(var(--safe-t) + 6.4em); }
+  .evo-tipp { font-size: 1em; }
+}
+@keyframes evo-rein { from { opacity: 0; transform: translateX(2.4em); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .evo-blatt, .evo-hilfe, .lob-tile .evo-punkt, .evo-knopf.nein, .evo-kaufp.nein, .evo-neu.nein { animation: none; }
+}
+
+/* Genmanipulation: „Nochmal würfeln“ auf der Verbesserungs-Wahl */
+.lvlhead .lvl-neu {
+  margin-top: 0.6em; min-height: 2.8em; padding: 0.2em 1.2em; border-radius: 999px; font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.4em;
+  color: #14260a; border: 1.5px solid #fff; background: linear-gradient(180deg, #dcc8ff, #b98aff); box-shadow: 0 0.3em 0.9em rgba(10, 2, 22, 0.4);
+  touch-action: manipulation; transition: transform 0.22s var(--spring);
+}
+.lvlhead .lvl-neu:active { transform: scale(0.95); }

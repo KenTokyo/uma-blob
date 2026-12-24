@@ -2,27 +2,33 @@
  * with a storage that keeps what is written.
  *  - the page builds without an error; both tabs, every card open
  *  - every control changes the saved set as it should: a guardian added, placed by a tap on the map (and pushed off the pond), a mutation per
- *    slot, species / variant, level, factors (one step, press and hold, keyboard), name and line (tidied, never empty); groups (species in and
+ *    slot, species / variant, level, factors (one step, press and hold, keyboard, typed, double tap = factory), name and line (tidied, never empty); groups (species in and
  *    out, the last one stays, level, place, add / remove); stages (add, rename, order, remove with a question, the last one stays, never a map
  *    without enemies), "danach eine Zufalls-Begegnung" and its pool; encounters (new, weight and chance, on/off, enemies, mutations on and off,
  *    per enemy, leader, duplicate, delete with a question and out of every pool); back to the factory; export / import (rubbish changes nothing
  *    and says so, a foreign set is cleaned)
+ *  - the controls are the shared ones of src/ui/gmregler.ts: every number a regler (plus/minus, typed number + change, limit with a note,
+ *    factory mark, double tap on the rail = factory), every "one of a list" an Auswahlliste (opens, chooses, saves; picture or colour dot +
+ *    effect text in each entry; Esc closes only the list)
  *  - after every action the saved set is valid (sanitize(x) equals x) and in the storage
  *  - the way in and out through the HUD: only from the game master's area; "Zurück", Esc and a tap beside go back there
  *  - when it is closed nothing listens and nothing runs; gmbegegnungen.css: braces, animations, loops, every class styled and used. */
-import { registerHooks } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { FakeEl, FakeEvent, installDom } from './minidom.mts';
 
 registerHooks({
   load(url, ctx, next) {
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+    // the HUD pulls the shared spiel-kit (TypeScript in node_modules): Node does not strip the types there by itself
+    if (url.includes('/node_modules/') && url.endsWith('.ts')) return { format: 'module', source: stripTypeScriptTypes(readFileSync(fileURLToPath(url), 'utf8')), shortCircuit: true };
     return next(url, ctx);
   },
 });
 
-let bad = 0;
-const ok = (cond: boolean, text: string) => { console.log(`${cond ? '✓' : '✗'} ${text}`); if (!cond) bad++; };
+let bad = 0, good = 0;
+const ok = (cond: boolean, text: string) => { console.log(`${cond ? '✓' : '✗'} ${text}`); if (cond) good++; else bad++; };
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 const dom = installDom({ fine: true, storage: true });
 const { clock, store } = dom;
@@ -36,6 +42,7 @@ const winOn = new Map<string, ((ev: unknown) => void)[]>();
   w.removeEventListener = (t, f, o) => { winOn.set(t, (winOn.get(t) ?? []).filter((x) => x !== f)); rem(t, f, o); };
 }
 const letGo = () => { for (const f of [...(winOn.get('pointerup') ?? [])]) f(new FakeEvent('pointerup')); };
+const winFire = (t: string, ev: FakeEvent) => { for (const f of [...(winOn.get(t) ?? [])]) f(ev); };
 
 const enc = await import('../src/game/encounters.ts');
 const layout = await import('../src/game/layout.ts');
@@ -99,6 +106,28 @@ const tapMap = (t: string, x: number, z: number) => {
   inner.dispatchEvent(new FakeEvent('click', { detail: 1, clientX: cx, clientY: cy }));
   valid(`Karte ${t}`);
 };
+// ---- the shared controls (src/ui/gmregler.ts): a regler has the key `<field>|<target>`, a list `<act>|<target>` (a slot: `slot|<target>|<slot>`)
+const pm = (key: string, d: 1 | -1) => `[data-rg-pm="${key}"][data-rg-d="${d}"]`;
+/** what the number field shows (after a new build it is in the attribute, under the finger in .value) */
+const feld = (key: string) => { const f = q(root, `[data-rg-feld="${key}"]`); return f.value || f.getAttribute('value') || ''; };
+/** type a number into a regler and leave the field (change) */
+const typeNum = (key: string, v: string) => type(`[data-rg-feld="${key}"]`, v);
+/** two quick taps with a finger on the rail: back to the factory value */
+let tapTime = 10_000;
+const doubleTap = (key: string) => {
+  tapTime += 5000;
+  for (const t of [tapTime, tapTime + 200]) {
+    q(root, `[data-rg-bahn="${key}"]`).dispatchEvent(new FakeEvent('pointerdown', { pointerId: 8, button: 0, pointerType: 'touch', clientX: 90, clientY: 300, timeStamp: t }));
+    winFire('pointerup', new FakeEvent('pointerup', { pointerId: 8, clientX: 90, clientY: 300, timeStamp: t + 60 }));
+  }
+  valid(`Doppeltipp ${key}`);
+};
+/** open a list (its button), give back the open sheet */
+const openList = (key: string) => { tap(`[data-al-knopf="${key}"]`, `Liste ${key} auf`); return root.querySelector('.al-lage'); };
+/** open a list and choose the entry `v` */
+const choose = (key: string, v: string, what = `${key} = ${v}`) => { openList(key); tap(`.al-lage .al-ein[data-v="${v}"]`, what); };
+/** the text on a list's button (what is chosen now) */
+const knopf = (key: string) => q(root, `[data-al-knopf="${key}"]`).textContent;
 
 ok(enc.isFactorySet() && !store.has(enc.ENCOUNTER_KEY), 'Start: Werkseinstellung, nichts gespeichert');
 ok(root.querySelectorAll('[data-back]').length === 2 && q(root, 'h1').textContent === 'Begegnungen' && !!root.querySelector('.gm-console'), 'Kopf „Begegnungen“ mit Terminal-Zeile, zwei Wege zurück');
@@ -125,46 +154,85 @@ ok(guard('waechter')!.x === inPond.x && guard('waechter')!.z === inPond.z, 'ein 
 tap('[data-act="nudge"][data-t="g:waechter"][data-dx="0.5"]', 'Ort fein');
 ok(Math.abs(guard('waechter')!.x - (inPond.x + 0.5)) < 0.6, 'Pfeil verschiebt den Ort fein');
 
-tap('[data-act="pick"][data-key="slot:g:waechter:kopf"]', 'Platz Kopf öffnen');
-ok(root.querySelectorAll('[data-act="slot"][data-slot="kopf"]').length === 1 + 4, 'Platz „Kopf“ öffnet Leer + vier Mutationen (mit Wirkungstext)');
-tap('[data-act="slot"][data-t="g:waechter"][data-slot="kopf"][data-v="helm"]', 'Helm');
-ok(guard('waechter')!.mods.join() === 'helm' && !root.querySelector('.gb-mods'), 'Mutation setzen: Helm am Kopf, die Auswahl schließt');
-tap('[data-act="pick"][data-key="slot:g:waechter:spezial"]');
-tap('[data-act="slot"][data-t="g:waechter"][data-slot="spezial"][data-v="wut"]', 'Wut');
-tap('[data-act="pick"][data-key="slot:g:waechter:kopf"]');
-tap('[data-act="slot"][data-t="g:waechter"][data-slot="kopf"][data-v="hoerner"]', 'Hörner');
+ok(['kopf', 'koerper', 'hand', 'ruecken', 'fuesse', 'spezial'].every((s) => !!root.querySelector(`[data-al-knopf="slot|g:waechter|${s}"]`)) && knopf('slot|g:waechter|kopf').includes('Leer'),
+  'sechs Plätze als Auswahllisten, jeder Knopf zeigt, was drin ist („Leer“)');
+const slotSheet = openList('slot|g:waechter|kopf');
+// Gespräch 5: the list grows with the workshop's changes (src/game/aliens.ts `MODS`)
+const { MODS, MODS_BY_SLOT } = await import('../src/game/aliens.ts');
+const slotOpts = slotSheet?.querySelectorAll('.al-ein') ?? [];
+ok(slotOpts.length === 1 + MODS_BY_SLOT.kopf.length && slotOpts.filter((o) => o.dataset.v).every((o) => !!o.querySelector('.al-punkt') && (o.querySelector('.al-bild')!.getAttribute('style') ?? '').includes('--f:') && (o.querySelector('small')?.textContent.length ?? 0) > 8) && q(slotSheet!, '.al-ein.sel').dataset.v === '',
+  `Platz „Kopf“ öffnet Leer + ${MODS_BY_SLOT.kopf.length} Mutationen (Farbpunkt und Wirkungstext), „Leer“ ist gewählt`);
+tap('.al-lage .al-ein[data-v="helm"]', 'Helm');
+ok(guard('waechter')!.mods.join() === 'helm' && !root.querySelector('.al-lage') && knopf('slot|g:waechter|kopf').includes('Helm'), 'Mutation setzen: Helm am Kopf, die Liste schließt, der Knopf zeigt „Helm“');
+choose('slot|g:waechter|spezial', 'wut', 'Wut');
+choose('slot|g:waechter|kopf', 'hoerner', 'Hörner');
 ok(guard('waechter')!.mods.join() === 'hoerner,wut', 'Hörner ersetzen den Helm (eine je Platz), Reihenfolge der Plätze');
-tap('[data-act="pick"][data-key="slot:g:waechter:kopf"]');
-tap('[data-act="slot"][data-t="g:waechter"][data-slot="kopf"][data-v=""]', 'Kopf leer');
+choose('slot|g:waechter|kopf', '', 'Kopf leer');
 ok(guard('waechter')!.mods.join() === 'wut', '„Leer“ nimmt die Mutation wieder ab');
+openList('slot|g:waechter|hand');
+q(root, '.al-lage .al-ein').dispatchEvent(new FakeEvent('keydown', { key: 'Escape' }));
+ok(!root.querySelector('.al-lage') && guard('waechter')!.mods.join() === 'wut' && backs === 0, 'Esc in einer offenen Liste schließt nur die Liste (nichts geändert, das Blatt bleibt)');
 
 const hp0 = guard('waechter')!.hpMul;
-press('[data-step="hpMul"][data-t="g:waechter"][data-d="1"]');
+const HP = 'hpMul|g:waechter', DMG = 'dmgMul|g:waechter', SIZE = 'sizeMul|g:waechter', XP = 'xpMul|g:waechter';
+ok([HP, DMG, SIZE, XP].every((k) => !!root.querySelector(`[data-rg="${k}"] .rg-bahn[role="slider"]`) && !!root.querySelector(`[data-rg="${k}"] .rg-werk`)) && !root.querySelector('[data-step]') && !root.querySelector('.gb-seg'),
+  'die vier Faktoren sind Regler (Schiene als Slider, Werk-Marke), keine alten Stepper oder Segmente mehr');
+const blank = enc.blankGuardian();
+ok(q(root, `[data-rg-bahn="${HP}"]`).getAttribute('title')!.includes(`Werk: ×${String(blank.hpMul).replace('.', ',')}`) && feld(HP) === String(hp0).replace('.', ',') && q(root, `[data-rg="${HP}"] .rg-vor`).textContent === '×',
+  `neuer Wächter: Werk = Grundwert eines neuen Wächters (×${blank.hpMul}), Zahl mit „×“ davor`);
+press(pm(HP, 1));
 letGo(); valid('loslassen');
 ok(guard('waechter')!.hpMul === Math.round((hp0 + 0.1) * 100) / 100, `Faktor ändern: Leben ×${hp0} → ×${guard('waechter')!.hpMul}`);
-ok(q(root, '[data-step="hpMul"][data-t="g:waechter"]').closest('.gb-step')!.querySelector('.gb-val')!.textContent.includes(String(guard('waechter')!.hpMul).replace('.', ',')), '… die Zahl daneben zeigt es');
-press('[data-step="dmgMul"][data-t="g:waechter"][data-d="1"]');
-const heldBtn = q(root, '[data-step="dmgMul"][data-t="g:waechter"][data-d="1"]');
+ok(feld(HP) === String(guard('waechter')!.hpMul).replace('.', ',') && q(root, `[data-rg="${HP}"]`).classList.contains('ab'), '… das Zahlenfeld zeigt es, die Werk-Marke leuchtet (vom Werk weg)');
+press(pm(DMG, 1));
+const heldBtn = q(root, pm(DMG, 1));
 clock.tick(420 + 90 * 5 + 10);
 const dmgHeld = guard('waechter')!.dmgMul;
-ok(dmgHeld >= 1.5 && q(root, '[data-step="dmgMul"][data-t="g:waechter"][data-d="1"]') === heldBtn, `gedrückt halten zählt weiter (Schaden ×${dmgHeld}), der Knopf unter dem Finger bleibt derselbe`);
+ok(dmgHeld >= 1.5 && q(root, pm(DMG, 1)) === heldBtn && feld(DMG) === String(dmgHeld).replace('.', ','), `gedrückt halten zählt weiter (Schaden ×${dmgHeld}), der Knopf unter dem Finger bleibt derselbe, das Feld zählt mit`);
 letGo(); valid('loslassen');
 clock.tick(2000);
-ok(guard('waechter')!.dmgMul === dmgHeld && q(root, '[data-step="dmgMul"][data-t="g:waechter"][data-d="1"]') !== heldBtn, 'Loslassen hält an, danach baut sich das Blatt neu');
-press('[data-step="sizeMul"][data-t="g:waechter"][data-d="-1"]');
+ok(guard('waechter')!.dmgMul === dmgHeld && q(root, pm(DMG, 1)) !== heldBtn, 'Loslassen hält an, danach baut sich das Blatt neu');
+press(pm(SIZE, -1));
 clock.tick(30_000); letGo(); valid('Größe ganz klein');
-ok(guard('waechter')!.sizeMul === enc.LIMITS.mul[0] && off(q(root, '[data-step="sizeMul"][data-t="g:waechter"][data-d="-1"]')), `lange halten endet an der Grenze (Größe ×${enc.LIMITS.mul[0]}), Minus ist dann aus`);
-q(root, '[data-step="xpMul"][data-t="g:waechter"][data-d="1"]').dispatchEvent(new FakeEvent('click', { detail: 0 })); valid('Tastatur');
+ok(guard('waechter')!.sizeMul === enc.LIMITS.mul[0] && off(q(root, pm(SIZE, -1))) && feld(SIZE) === '0,25', `lange halten endet an der Grenze (Größe ×${enc.LIMITS.mul[0]}, das Feld zeigt „0,25“), Minus ist dann aus`);
+q(root, pm(XP, 1)).dispatchEvent(new FakeEvent('click', { detail: 0 })); valid('Tastatur');
 ok(guard('waechter')!.xpMul === 2.25, 'Tastatur (Klick ohne Zeiger): ein Schritt');
+// typing: comma or point, the raster of the steps, outside → the limit with a note in the toast
+typeNum(XP, '3,12');
+ok(guard('waechter')!.xpMul === 3.1 && feld(XP) === '3,1', `Faktor eintippen „3,12“: aufs feine Raster 0,05 → ×${guard('waechter')!.xpMul}, gespeichert`);
+typeNum(HP, '0,25');
+ok(guard('waechter')!.hpMul === enc.LIMITS.mul[0] && feld(HP) === '0,25', `die untere Grenze lässt sich eintippen (Leben ×${guard('waechter')!.hpMul}, Plus/Minus gehen weiter in 0,1-Schritten)`);
+q(root, pm(XP, 1)).dispatchEvent(new FakeEvent('click', { detail: 0 })); valid('Tastatur');
+ok(guard('waechter')!.xpMul === 3.25, `Plus nach dem Eintippen: auf das Schritt-Raster 0,25 (×${guard('waechter')!.xpMul})`);
+typeNum(XP, '9');
+ok(guard('waechter')!.xpMul === enc.LIMITS.mul[1] && toast().dataset.tone === 'warn' && toast().textContent.includes('Höchstens ×4'),
+  `Faktor „9“ eingetippt: auf die Grenze ×4, Hinweis in der Meldungszeile („${toast().textContent}“)`);
+typeNum(SIZE, '1.2');
+ok(guard('waechter')!.sizeMul === 1.2, `Faktor mit Punkt eintippen „1.2“: Größe ×${guard('waechter')!.sizeMul}`);
+typeNum(SIZE, 'groß');
+ok(guard('waechter')!.sizeMul === 1.2 && toast().textContent.includes('keine Zahl'), 'keine Zahl eingetippt: nichts geändert, Hinweis');
+doubleTap(XP);
+ok(guard('waechter')!.xpMul === blank.xpMul && feld(XP) === String(blank.xpMul).replace('.', ',') && toast().dataset.tone === 'good' && toast().textContent.includes('Werk'), `Doppeltipp auf die Schiene: zurück auf Werk ×${blank.xpMul}, mit Meldung`);
 
-tap('[data-act="lvl"][data-t="g:waechter"][data-v="3"]', 'Level 3');
-ok(guard('waechter')!.level === 3, 'Level 3');
-ok(!root.querySelector('[data-act="variant"][data-t="g:waechter"]'), 'Zwickkäfer: keine Variante zur Wahl');
-tap('[data-act="sp"][data-t="g:waechter"][data-v="nippel"]', 'Art Nippelzwicker');
-ok(guard('waechter')!.sp === 'nippel' && root.querySelectorAll('[data-act="variant"][data-t="g:waechter"]').length === 4, 'Art wählen: Nippelzwicker, jetzt mit vier Varianten');
-tap('[data-act="variant"][data-t="g:waechter"][data-v="elite"]', 'Elite');
-ok(guard('waechter')!.variant === 'elite', 'Variante Elite');
-tap('[data-act="sp"][data-t="g:waechter"][data-v="panzer"]', 'Art Panzerkäfer');
+choose('lvl|g:waechter', '3', 'Level 3');
+ok(guard('waechter')!.level === 3 && knopf('lvl|g:waechter').includes('Level 3'), 'Level 3 (aus der Liste), der Knopf zeigt es');
+const lvlSheet = openList('lvl|g:waechter');
+ok((lvlSheet?.querySelectorAll('.al-ein') ?? []).length === enc.LIMITS.level[1] && lvlSheet!.querySelectorAll('.al-ein .al-punkt').length === enc.LIMITS.level[1] && lvlSheet!.querySelectorAll('.al-ein small').length === enc.LIMITS.level[1] && q(lvlSheet!, '.al-ein.sel').dataset.v === '3',
+  'Level-Liste: alle Level mit Farbpunkt und Wirkungstext, Level 3 markiert');
+tap('.al-lage .al-ein[data-v="3"]', 'Level 3 noch mal');
+ok(!root.querySelector('.al-lage') && guard('waechter')!.level === 3, 'der schon gewählte Eintrag schließt nur die Liste');
+ok(!root.querySelector('[data-al-knopf="variant|g:waechter"]'), 'Zwickkäfer: keine Variante zur Wahl');
+const spSheet = openList('sp|g:waechter');
+const spOpts = spSheet?.querySelectorAll('.al-ein') ?? [];
+ok(spOpts.length === enc.SPECIES_LIST.length && spOpts.every((o) => !!o.querySelector('.al-bild img') && (o.querySelector('small')?.textContent ?? '').includes('Leben')) && q(spSheet!, '.al-ein.sel').dataset.v === 'zwick',
+  `Art-Liste: alle ${enc.SPECIES_LIST.length} Arten mit Bild und Wirkung (Leben, Schaden, Kampfart), die jetzige markiert`);
+tap('.al-lage .al-ein[data-v="nippel"]', 'Art Nippelzwicker');
+ok(guard('waechter')!.sp === 'nippel' && knopf('sp|g:waechter').includes('Gribber') && !!root.querySelector('[data-al-knopf="variant|g:waechter"]'), 'Art wählen: Gribber, jetzt mit einer Varianten-Liste');
+const varSheet = openList('variant|g:waechter');
+ok((varSheet?.querySelectorAll('.al-ein') ?? []).length === 4 && varSheet!.querySelectorAll('.al-ein .al-punkt').length === 4 && varSheet!.querySelectorAll('.al-ein small').length === 4, 'Varianten-Liste: vier Einträge mit Farbpunkt und Wirkungstext');
+tap('.al-lage .al-ein[data-v="elite"]', 'Elite');
+ok(guard('waechter')!.variant === 'elite' && knopf('variant|g:waechter').includes('Elite'), 'Variante Elite');
+choose('sp|g:waechter', 'panzer', 'Art Panzerkäfer');
 ok(guard('waechter')!.sp === 'panzer' && guard('waechter')!.variant === null && enc.isFree(guard('waechter')!.x, guard('waechter')!.z), 'zurück auf eine Art ohne Varianten: Variante fällt weg, Ort bleibt frei');
 
 type('input[data-text="name"][data-t="g:waechter"]', '  Knurr   Knut ');
@@ -174,7 +242,7 @@ ok(guard('waechter')!.name === 'Knurr Knut' && toast().dataset.tone === 'bad', '
 type('input[data-text="text"][data-t="g:waechter"]', 'Brummt <laut> & "knurrt"');
 ok(!/[<>&"]/.test(guard('waechter')!.text) && guard('waechter')!.text.includes('Brummt') && toast().dataset.tone === 'warn', 'Spruch ohne Markup-Zeichen gespeichert, mit Hinweis');
 type('input[data-text="name"][data-t="st:landung"]', 'Ankunft', false);
-press('[data-step="hpMul"][data-t="g:waechter"][data-d="1"]'); letGo(); valid('loslassen');
+press(pm(HP, 1)); letGo(); valid('loslassen');
 ok(stage('landung').name === 'Ankunft', 'getippter, noch nicht verlassener Text geht mit der nächsten Änderung nicht verloren');
 
 tap('[data-act="del-guard"][data-t="g:waechter"]', 'Wächter entfernen');
@@ -183,15 +251,17 @@ ok(stage('landung').guardians.length === 1 && !guard('waechter'), 'Wächter entf
 // ---- groups
 tap('[data-act="toggle"][data-key="gr:landung:0"]', 'Gruppe 1 auf');
 const before = stage('landung').groups[0].list.length;
-tap('[data-act="pick"][data-key="ga:gr:landung:0"]');
-tap('[data-act="grp-add-sp"][data-t="gr:landung:0"][data-v="spucker"]', 'Art hinzu');
-ok(stage('landung').groups[0].list.length === before + 1 && stage('landung').groups[0].list.at(-1) === 'spucker', 'Gruppe: Art hinzufügen');
+ok(knopf('grp-add-sp|gr:landung:0').includes('+ Art hinzufügen') && !!root.querySelector('[data-al="grp-add-sp|gr:landung:0"].gb-al-add .al-ohne'), 'Gruppe: „+ Art hinzufügen“ ist eine Liste (leerer Knopf)');
+const addSheet = openList('grp-add-sp|gr:landung:0');
+ok((addSheet?.querySelectorAll('.al-ein') ?? []).length === enc.SPECIES_LIST.length && !addSheet!.querySelector('.al-ein.sel'), '… sie bietet jede Art an, keine ist vorgewählt');
+tap('.al-lage .al-ein[data-v="spucker"]', 'Art hinzu');
+ok(stage('landung').groups[0].list.length === before + 1 && stage('landung').groups[0].list.at(-1) === 'spucker' && knopf('grp-add-sp|gr:landung:0').includes('+ Art hinzufügen'), 'Gruppe: Art hinzufügen (der Knopf bleibt „+ Art hinzufügen“)');
 tap('[data-act="grp-del-sp"][data-t="gr:landung:0"][data-i="0"]', 'Art weg');
 ok(stage('landung').groups[0].list.length === before, 'Gruppe: Art entfernen');
 while (stage('landung').groups[0].list.length > 1) tap('[data-act="grp-del-sp"][data-t="gr:landung:0"][data-i="0"]');
 ok(off(q(root, '[data-act="grp-del-sp"][data-t="gr:landung:0"]')) && stage('landung').groups[0].list.length === 1, 'die letzte Art einer Gruppe bleibt (Knopf aus)');
-tap('[data-act="lvl"][data-t="gr:landung:0"][data-v="2"]');
-ok(stage('landung').groups[0].level === 2, 'Gruppe: Level 2');
+choose('lvl|gr:landung:0', '2', 'Gruppe Level 2');
+ok(stage('landung').groups[0].level === 2 && knopf('lvl|gr:landung:0').includes('Level 2'), 'Gruppe: Level 2');
 tapMap('gr:landung:0', target.x, target.z);
 ok(Math.abs(stage('landung').groups[0].x - target.x) < 0.6 && Math.abs(stage('landung').groups[0].z - target.z) < 0.6, 'Gruppe: Ort per Karten-Tipp');
 const nGroups = stage('landung').groups.length;
@@ -240,36 +310,68 @@ tap('[data-act="add-enc"]', 'neue Begegnung');
 const e = () => encounter('begegnung')!;
 ok(set().encounters.length === 5 && !!e() && root.querySelectorAll('.gb-enc.open').length === 1, 'Begegnung anlegen (aufgeklappt)');
 const w0 = e().weight;
-press('[data-step="weight"][data-t="e:begegnung"][data-d="1"]'); letGo(); valid('loslassen');
+const WT = 'weight|e:begegnung';
+ok(!!root.querySelector(`[data-rg="${WT}"] .rg-werk`) && q(root, `[data-rg-bahn="${WT}"]`).getAttribute('title')!.includes(`Werk: ${enc.blankEncounter().weight}`) && feld(WT) === String(w0),
+  `Gewicht ist ein Regler mit Werk-Marke (neue Begegnung: Werk ${enc.blankEncounter().weight})`);
+press(pm(WT, 1)); letGo(); valid('loslassen');
 ok(e().weight === w0 + 5, `Gewicht ${w0} → ${e().weight}`);
 const sum = enc.mapOf(set()) && set().encounters.filter((x) => x.on && x.weight > 0 && x.enemies.length).reduce((n, x) => n + x.weight, 0);
 ok(q(root, '.gb-enc.open .gb-chance').textContent.includes(`${Math.round((e().weight / sum) * 100)} %`), `Chance im Pool: ${q(root, '.gb-enc.open .gb-chance').textContent}`);
-for (let i = 0; i < 30; i++) q(root, '[data-step="weight"][data-t="e:begegnung"][data-d="-1"]').dispatchEvent(new FakeEvent('click', { detail: 0 }));
+typeNum(WT, '33');
+ok(e().weight === 35 && feld(WT) === '35' && JSON.parse(store.get(enc.ENCOUNTER_KEY)!).encounters.find((x: { id: string }) => x.id === 'begegnung').weight === 35, 'Gewicht „33“ eingetippt: aufs Raster 5 → 35, gespeichert');
+typeNum(WT, '250');
+ok(e().weight === 100 && toast().dataset.tone === 'warn' && toast().textContent.includes('Höchstens 100'), `Gewicht „250“: auf die Grenze 100, Hinweis („${toast().textContent}“)`);
+doubleTap(WT);
+ok(e().weight === enc.blankEncounter().weight && toast().textContent.includes('Werk'), `Doppeltipp: Gewicht zurück auf Werk ${enc.blankEncounter().weight}`);
+for (let i = 0; i < 30; i++) q(root, pm(WT, -1)).dispatchEvent(new FakeEvent('click', { detail: 0 }));
 valid('Gewicht 0');
-ok(e().weight === 0 && q(root, '.gb-enc.open .gb-chance').textContent.includes('0 %'), 'Gewicht 0: Chance 0 %');
+ok(e().weight === 0 && q(root, '.gb-enc.open .gb-chance').textContent.includes('0 %') && q(root, `[data-rg="${WT}"] [data-rg-wort]`).textContent === 'nie' && off(q(root, pm(WT, -1))), 'Gewicht 0: Chance 0 %, „nie“ am Regler, Minus aus');
 tap('[data-act="add-enemy"][data-t="e:begegnung"]', 'Gegner hinzu');
 ok(e().enemies.length === 2, 'Gegner hinzufügen');
-tap('[data-act="pick"][data-key="sp:en:begegnung:1"]');
-tap('[data-act="sp"][data-t="en:begegnung:1"][data-v="heiler"]', 'Gegner-Art');
-q(root, '[data-step="n"][data-t="en:begegnung:1"][data-d="1"]').dispatchEvent(new FakeEvent('click', { detail: 0 })); valid('Anzahl');
-tap('[data-act="lvl"][data-t="en:begegnung:1"][data-v="3"]', 'Gegner-Level');
-ok(e().enemies[1].sp === 'heiler' && e().enemies[1].n === 3 && e().enemies[1].level === 3, 'Gegner: Art, Anzahl, Level');
+const enSheet = openList('sp|en:begegnung:1');
+ok((enSheet?.querySelectorAll('.al-ein img') ?? []).length === enc.SPECIES_LIST.length && q(enSheet!, '.al-ein.sel').dataset.v === 'zwick', 'Gegner-Art: Liste mit Bildern, die jetzige (Zwickkäfer) markiert');
+tap('.al-lage .al-ein[data-v="heiler"]', 'Gegner-Art');
+const N = 'n|en:begegnung:1';
+q(root, pm(N, 1)).dispatchEvent(new FakeEvent('click', { detail: 0 })); valid('Anzahl');
+choose('lvl|en:begegnung:1', '3', 'Gegner-Level');
+ok(e().enemies[1].sp === 'heiler' && e().enemies[1].n === 3 && e().enemies[1].level === 3 && q(root, '[data-al-knopf="sp|en:begegnung:1"] img')?.getAttribute('src') === 'h.png', 'Gegner: Art (Knopf mit ihrem Bild), Anzahl, Level');
+ok(q(root, `[data-rg-bahn="${N}"]`).getAttribute('title')!.includes('Werk: 2'), 'Anzahl: Regler mit Werk-Marke (ein neuer Gegner kommt zu zweit)');
+typeNum(N, '0');
+ok(e().enemies[1].n === enc.LIMITS.n[0] && toast().textContent.includes('Mindestens 1'), `Anzahl „0“ eingetippt: auf die Grenze 1, Hinweis („${toast().textContent}“)`);
+typeNum(N, '12');
+ok(e().enemies[1].n === enc.LIMITS.n[1] && toast().textContent.includes('Höchstens 8') && off(q(root, pm(N, 1))), 'Anzahl „12“: auf die Grenze 8, Plus aus');
+typeNum(N, '3');
+ok(e().enemies[1].n === 3, 'Anzahl wieder 3 (eingetippt)');
 tap('[data-act="del-enemy"][data-t="en:begegnung:0"]', 'Gegner weg');
 ok(e().enemies.length === 1 && e().enemies[0].sp === 'heiler' && off(q(root, '[data-act="del-enemy"][data-t="en:begegnung:0"]')), 'Gegner entfernen; der letzte bleibt');
 tap('[data-act="toggle"][data-key="m:begegnung"]', 'Mutationen auf');
-ok(root.querySelectorAll('[data-act="mut"][data-t="e:begegnung"]').length === 26 && root.querySelectorAll('.gb-mgroup').length === 6, 'erlaubte Mutationen: alle 26, nach den sechs Plätzen gruppiert');
+ok(root.querySelectorAll('[data-act="mut"][data-t="e:begegnung"]').length === MODS.length && root.querySelectorAll('.gb-mgroup').length === 6, `erlaubte Mutationen: alle ${MODS.length}, nach den sechs Plätzen gruppiert`);
 tap('[data-act="mut"][data-t="e:begegnung"][data-v="gift"]', 'Gift an');
 tap('[data-act="mut"][data-t="e:begegnung"][data-v="hoerner"]', 'Hörner an');
 ok(e().mutations.join() === 'hoerner,gift', 'Mutation an (Liste in fester Ordnung)');
 tap('[data-act="mut"][data-t="e:begegnung"][data-v="gift"]', 'Gift aus');
 ok(e().mutations.join() === 'hoerner', 'Mutation aus');
-q(root, '[data-step="perEnemy"][data-t="e:begegnung"][data-d="1"]').dispatchEvent(new FakeEvent('click', { detail: 0 })); valid('pro Gegner');
+const PE = 'perEnemy|e:begegnung';
+q(root, pm(PE, 1)).dispatchEvent(new FakeEvent('click', { detail: 0 })); valid('pro Gegner');
 ok(e().perEnemy === 2 && !!root.querySelector('.gb-enc.open .gb-warn'), 'Mutationen pro Gegner 2 – Hinweis: die Liste deckt nur einen Platz ab');
+typeNum(PE, '7');
+ok(e().perEnemy === enc.LIMITS.perEnemy[1] && toast().textContent.includes('Höchstens 3'), `pro Gegner „7“: auf die Grenze 3, Hinweis („${toast().textContent}“)`);
+typeNum(PE, '0');
+ok(e().perEnemy === 0 && q(root, `[data-rg="${PE}"] [data-rg-wort]`).textContent === 'keine' && !!root.querySelector(`[data-rg="${PE}"] .rg-werk`), 'pro Gegner 0: „keine“ am Regler; Werk-Marke da');
+doubleTap(PE);
+ok(e().perEnemy === enc.blankEncounter().perEnemy, `Doppeltipp: pro Gegner zurück auf Werk ${enc.blankEncounter().perEnemy}`);
+typeNum(PE, '2');
+ok(e().perEnemy === 2 && !!root.querySelector('.gb-enc.open .gb-warn'), 'pro Gegner wieder 2 (eingetippt), Hinweis wieder da');
 tap('[data-act="leader"][data-t="e:begegnung"]', 'Anführer an');
 ok(!!e().guardian && e().guardian!.id === 'anfuehrer' && !!root.querySelector('[data-act="toggle"][data-key="l:begegnung"]') && !root.querySelector('[data-map][data-t="l:begegnung"]'), 'Anführer an: eine Wächter-Karte ohne Ort');
-tap('[data-act="pick"][data-key="slot:l:begegnung:ruecken"]');
-tap('[data-act="slot"][data-t="l:begegnung"][data-slot="ruecken"][data-v="stacheln"]', 'Anführer Stacheln');
-ok(e().guardian!.mods.join() === 'stacheln', 'Anführer: Mutation im Platz');
+choose('slot|l:begegnung|ruecken', 'stacheln', 'Anführer Stacheln');
+ok(e().guardian!.mods.join() === 'stacheln' && knopf('slot|l:begegnung|ruecken').includes('Stacheln'), 'Anführer: Mutation im Platz');
+ok(['hpMul', 'dmgMul', 'sizeMul', 'xpMul'].every((f) => !!root.querySelector(`[data-rg="${f}|l:begegnung"] .rg-werk`)) && q(root, '[data-rg-bahn="sizeMul|l:begegnung"]').getAttribute('title')!.includes(`Werk: ×${String(enc.blankGuardian().sizeMul).replace('.', ',')}`), 'Anführer: vier Faktor-Regler mit Werk eines neuen Anführers');
+press(pm('sizeMul|l:begegnung', 1)); letGo(); valid('Anführer Größe');
+ok(e().guardian!.sizeMul === Math.round((enc.blankGuardian().sizeMul + 0.05) * 100) / 100, `Anführer: Größe ×${e().guardian!.sizeMul}`);
+choose('sp|l:begegnung', 'nippel', 'Anführer Nippelzwicker');
+choose('variant|l:begegnung', 'hypnose', 'Anführer Hypnose');
+ok(e().guardian!.sp === 'nippel' && e().guardian!.variant === 'hypnose', 'Anführer: Art und Variante aus den Listen');
 tap('[data-act="enc-on"][data-t="e:begegnung"]', 'aus');
 ok(e().on === false, 'Begegnung ausschalten');
 tap('[data-act="dup-enc"][data-t="e:begegnung"]', 'duplizieren');
@@ -293,6 +395,9 @@ tap('[data-act="toggle"][data-key="e:giftnest"]');
 tap('[data-act="ask"][data-v="del-enc:giftnest"]');
 q(root, '.gb-ask').dispatchEvent(new FakeEvent('keydown', { key: 'Escape' }));
 ok(!root.querySelector('.gb-ask') && backs === 0, 'Esc schließt zuerst eine offene Frage, das Blatt bleibt');
+ok(q(root, '[data-rg-bahn="weight|e:giftnest"]').getAttribute('title')!.includes('Werk: 25') && feld('weight|e:giftnest') === '25' && !q(root, '[data-rg="weight|e:giftnest"]').classList.contains('ab')
+  && q(root, '[data-rg-bahn="n|en:giftnest:0"]').getAttribute('title')!.includes('Werk: 2') && q(root, '[data-rg-bahn="perEnemy|e:giftnest"]').getAttribute('title')!.includes('Werk: 1'),
+  'Werk-Begegnung „Giftnest“: Werkswerte aus encounters.ts (Gewicht 25, Anzahl 2, pro Gegner 1), steht auf Werk');
 
 // ---- export / import
 tap('[data-act="export"]', 'Export');
@@ -325,11 +430,15 @@ ok(!audio.played.some((p) => !['tap', 'pick', 'reveal', 'crack'].includes(String
 // ---- closing: nothing listens, nothing runs, later changes do not touch the page
 tap('.gb-tab[data-v="stufen"]');
 if (!root.querySelector('input[data-text="name"][data-t="st:landung"]')) tap('[data-act="toggle"][data-key="s:landung"]');
-if (!root.querySelector('[data-step="hpMul"][data-t="g:hoernchen-horst"]')) tap('[data-act="toggle"][data-key="g:hoernchen-horst"]');
+if (!root.querySelector('[data-rg="hpMul|g:hoernchen-horst"]')) tap('[data-act="toggle"][data-key="g:hoernchen-horst"]');
+ok(q(root, '[data-rg-bahn="hpMul|g:hoernchen-horst"]').getAttribute('title')!.includes('Werk: ×1,8') && q(root, '[data-rg-bahn="xpMul|g:hoernchen-horst"]').getAttribute('title')!.includes('Werk: ×2,5') && knopf('slot|g:hoernchen-horst|kopf').includes('Hörner') && !!root.querySelector('[data-al-knopf="sp|g:hoernchen-horst"] img'),
+  'Werk-Wächter „Hörnchen-Horst“: Werk-Marken aus encounters.ts (Leben ×1,8, Erfahrung ×2,5), Listen zeigen Art und Hörner');
+openList('lvl|g:hoernchen-horst');
 const typed = q(root, 'input[data-text="name"][data-t="st:landung"]') as unknown as { value: string };
 typed.value = 'Zuletzt getippt';
 q(root, 'input[data-text="name"][data-t="st:landung"]').dispatchEvent(new FakeEvent('input'));
-press('[data-step="hpMul"][data-t="g:hoernchen-horst"][data-d="1"]');
+press(pm('hpMul|g:hoernchen-horst', 1));
+ok(!!root.querySelector('.al-lage'), 'beim Schließen ist noch eine Liste offen und ein Regler gedrückt');
 stop();
 ok(stage('landung').name === 'Zuletzt getippt', 'Schließen behält Text, der noch im Feld stand');
 const hp = guard('hoernchen-horst')!.hpMul;
@@ -338,7 +447,7 @@ ok(guard('hoernchen-horst')!.hpMul === hp, 'ein beim Schließen gehaltener Knopf
 const html = q(root, '[data-pane]').innerHTML;
 enc.updateEncounters((dr) => { enc.mapOf(dr).stages[0].name = 'Von außen'; });
 ok(q(root, '[data-pane]').innerHTML === html, 'nach dem Schließen baut das Blatt bei Änderungen nichts mehr (kein Zuhörer übrig)');
-ok(['click', 'pointerdown', 'input', 'change', 'keydown'].every((t) => root.listenerCount(t) === 0) && ['keydown', 'pointerup', 'pointercancel', 'blur'].every((t) => dom.windowListeners(t) === 0) && clock.pending === 0, 'am Ende lauscht nichts (Blatt und Fenster) und kein Zeitgeber läuft');
+ok(['click', 'pointerdown', 'input', 'change', 'keydown', 'focusin'].every((t) => root.listenerCount(t) === 0) && ['keydown', 'pointerup', 'pointermove', 'pointercancel', 'blur', 'resize'].every((t) => dom.windowListeners(t) === 0) && clock.pending === 0 && !root.querySelector('.al-lage'), 'am Ende lauscht nichts (Blatt und Fenster), kein Zeitgeber läuft, keine Liste ist offen');
 enc.resetEncounters();
 root.remove();
 
@@ -374,7 +483,7 @@ ok(await gm.gmTry('2580') === 'ok', 'Gerät entsperrt (Code 2580)');
 hold();
 const a = area();
 const tile = a?.querySelector('button[data-gm="begegnungen"]');
-ok(!!tile && tile.textContent.includes('Begegnungen') && tile.textContent.includes('Mutationen') && !!a!.querySelector('[data-gm="werkstatt"]') && !!a!.querySelector('.gm-later') && a!.querySelectorAll('[data-back]').length === 2, 'GM-Bereich: Kachel „Begegnungen“ neben „Monster-Regler“, „kommen bald“ bleibt');
+ok(!!tile && tile.textContent.includes('Begegnungen') && tile.textContent.includes('Mutationen') && !!a!.querySelector('[data-gm="werkstatt"]') && !!a!.querySelector('[data-gm="planeten"]') && a!.querySelectorAll('[data-back]').length === 2, 'GM-Bereich: Kachel „Begegnungen“ neben „Monster-Regler“ und „Planeten“');
 tile!.click();
 let p = page();
 ok(!!p && !area() && p.dataset.fromLobby === 'gm' && !!p.querySelector('.gb-tabs') && dom.windowListeners('keydown') === 1, 'die Kachel öffnet das Blatt „Begegnungen“ (nur ein Tasten-Zuhörer)');
@@ -413,10 +522,18 @@ const ownFrames = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^}]*\
 ok(loops.every((n) => n === 'gb-ping') && ownFrames.every((m) => !/[{;\s](?!transform|opacity)[a-z-]+\s*:/.test(m[2].replace(/\b(from|to|\d+%)\s*\{/g, '{'))), `gmbegegnungen.css: ${loops.length} Dauerschleife(n), nur über transform/opacity`);
 const usedClasses = new Set([...src.matchAll(/\bgb-[a-z][\w-]*/g)].map((m) => m[0]).filter((c) => c !== 'gb-title'));
 const styled = new Set([...css.matchAll(/\.(gb-[a-z][\w-]*)/g)].map((m) => m[1]));
+// the other game master pages build on this file too (they import gmbegegnungen.css): what they use is not dead
+const sharers = readdirSync(new URL('../src/ui/', import.meta.url)).filter((f) => f.endsWith('.ts') && f !== 'gmbegegnungen.ts' && read(`src/ui/${f}`).includes('gmbegegnungen.css'));
+const usedElsewhere = new Set(sharers.flatMap((f) => [...read(`src/ui/${f}`).matchAll(/\bgb-[a-z][\w-]*/g)].map((m) => m[0])));
 const unstyled = [...usedClasses].filter((c) => !styled.has(c));
-const dead = [...styled].filter((c) => !usedClasses.has(c));
-ok(unstyled.length === 0 && dead.length === 0, `gmbegegnungen.css: ${usedClasses.size} Klassen im Code, alle gestaltet, keine tote Gestaltung` + (unstyled.length ? ` – ohne Stil: ${unstyled.join(', ')}` : '') + (dead.length ? ` – ohne Verwendung: ${dead.join(', ')}` : ''));
+const dead = [...styled].filter((c) => !usedClasses.has(c) && !usedElsewhere.has(c));
+const forOthers = [...styled].filter((c) => !usedClasses.has(c) && usedElsewhere.has(c));
+ok(unstyled.length === 0 && dead.length === 0, `gmbegegnungen.css: ${usedClasses.size} Klassen im Code, alle gestaltet, keine tote Gestaltung (${forOthers.length} nur noch für die anderen GM-Seiten: ${forOthers.join(', ')})` + (unstyled.length ? ` – ohne Stil: ${unstyled.join(', ')}` : '') + (dead.length ? ` – ohne Verwendung: ${dead.join(', ')}` : ''));
+ok(!/data-step|gb-step|gb-val|gb-seg|gb-opt|type="number"|type="range"|<select/.test(src) && /from '\.\/gmregler\.ts'/.test(src) && /rg\.stop\(\)/.test(src) && /al\.stop\(\)/.test(src),
+  'gmbegegnungen.ts: keine eigenen Stepper, Segmente, Zahlen- oder Schiebefelder mehr – nur die gemeinsamen Regler und Listen (beide beim Schließen gestoppt)');
+const pickRules = /\.gb-factors \{[^}]*minmax\(min\(100%, (\d+)em\)/.exec(css), slotRules = /\.gb-slots \{[^}]*minmax\(min\(100%, (\d+)em\)/.exec(css);
+ok(!!pickRules && !!slotRules && Number(pickRules[1]) <= 39 && Number(slotRules[1]) <= 39, 'gmbegegnungen.css: Faktor-Regler und Platz-Listen nehmen am Handy die ganze Breite (nie breiter als 100 %), am Rechner zwei nebeneinander');
 ok(/font-size:\s*max\(16px/.test(css) && /min-height:\s*3\.4em/.test(css) && /@media \(min-width: 880px\) and \(min-height: 560px\)/.test(css), 'gmbegegnungen.css: Textfelder mindestens 16 px, Knöpfe 3,4 em ihrer 1,4-em-Schrift (≈ 45 px am Handy), eigene Anordnung am Rechner');
 
-console.log(bad ? `\n${bad} Prüfung(en) nicht bestanden` : '\nGM-Begegnungen: alles in Ordnung');
+console.log(bad ? `\n${bad} von ${good + bad} Prüfungen nicht bestanden` : `\nGM-Begegnungen: alles in Ordnung (${good}/${good + bad})`);
 process.exit(bad ? 1 : 0);

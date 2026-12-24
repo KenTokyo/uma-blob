@@ -5,6 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#1c0f2a">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <script>
+    // Only retry a missing entry module. The URL guards even when storage is blocked.
+    (() => {
+      const url = new URL(location.href);
+      const key = '_umaRetry';
+      const retry = url.searchParams.has(key);
+      let retried = false;
+      window.addEventListener(retry ? 'load' : 'error', ({ target }) => {
+        if (retried || target.tagName !== 'SCRIPT' || target.type !== 'module' || !target.src) return;
+        if (target !== document.querySelector('script[type="module"][src]:not([src^="/@vite/client"])')) return;
+        retried = true;
+        if (retry) {
+          url.searchParams.delete(key);
+          history.replaceState(history.state, '', url.href);
+        } else {
+          url.searchParams.set(key, Date.now());
+          location.replace(url.href);
+        }
+      }, true);
+    })();
+  </script>
   <title>UMA Blob</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><path d='M32 8c16 0 27 14 27 30S46 58 32 58 5 54 5 38 16 8 32 8Z' fill='%23ff7a78'/><circle cx='23' cy='34' r='7' fill='%23fff'/><circle cx='42' cy='34' r='7' fill='%23fff'/><circle cx='24' cy='35' r='4' fill='%23220a30'/><circle cx='41' cy='35' r='4' fill='%23220a30'/></svg>">
 </head>

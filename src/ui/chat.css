@@ -59,3 +59,20 @@
 @media (max-width: 720px) {
   .sk-root.alienblob .sk-panel { border-radius: 32px 32px 0 0; }
 }
+
+/* Gespräch 5: Nachrichten vom Chat markieren und kopieren. Die Spiel-Oberfläche sperrt Auswahl für alles (style.css),
+   im Chat gilt sie ab hier wieder – samt kleinem „Kopieren“-Knopf an jeder Nachricht. */
+.sk-root.alienblob .sk-msgs,
+.sk-root.alienblob .sk-msgs * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.sk-root.alienblob .sk-msg p { cursor: text; }
+.sk-root.alienblob .sk-meta .ab-copy {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 26px; padding: 2px 8px 2px 6px;
+  border-radius: 999px; border: 1px solid rgba(255, 226, 244, 0.22); background: rgba(255, 214, 242, 0.1);
+  font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1; color: var(--sk-ink); cursor: pointer;
+  touch-action: manipulation; transition: background 0.2s, border-color 0.2s, color 0.2s, scale 0.2s var(--sk-spring);
+}
+.sk-root.alienblob .sk-meta .ab-copy svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sk-root.alienblob .sk-meta .ab-copy:hover, .sk-root.alienblob .sk-meta .ab-copy:focus-visible { background: rgba(255, 214, 242, 0.24); border-color: rgba(255, 226, 244, 0.5); }
+.sk-root.alienblob .sk-meta .ab-copy:active { scale: 0.94; }
+.sk-root.alienblob .sk-meta .ab-copy.ok { color: var(--sk-good); border-color: rgba(141, 255, 176, 0.55); }
+.sk-root.alienblob .sk-meta .ab-copy.fail { color: var(--sk-bad); border-color: rgba(255, 141, 158, 0.55); }

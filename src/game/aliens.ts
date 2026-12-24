@@ -30,8 +30,11 @@ export type ModId =
   // the Nippelzwicker's own traits (its factory slots), wearable by every alien
   | 'hypnoaugen' | 'nippelbauch' | 'zwickhand' | 'minifuesse' | 'hypnoblick'
   // the bleeding pincer (step 3 of the Nippelzwicker: what its blood variant does, as a part for everyone)
-  | 'blutzwicker';
-export interface ModDef { id: ModId; slot: SlotId; name: string; text: string; colour: string }
+  | 'blutzwicker'
+  // Gespräch 5: changes that sound like the names on Lowkey's list (`pate` names the one that stood godparent)
+  | 'kreisch' | 'schwabbel' | 'elektro' | 'fress' | 'wuerg' | 'kamm' | 'schleier' | 'trampel' | 'zickzack' | 'schreck' | 'unbeugsam';
+/** `pate`: the name from Lowkey's name list whose sound the change follows (later the alien sets are named after them) */
+export interface ModDef { id: ModId; slot: SlotId; name: string; text: string; colour: string; pate?: string }
 
 /** every change, by place: what the list in the workshop shows, what sim.ts does (numbers there: `MOD` in sim.ts) and, in step 4,
  * what is built onto the beetle (`id` names the part, `colour` is its colour). An empty slot is the factory state. */
@@ -49,7 +52,7 @@ export const MODS: readonly ModDef[] = [
   { id: 'platten', slot: 'ruecken', name: 'Panzerplatten', text: '50 % mehr Leben, aber 20 % langsamer.', colour: '#4fd6b0' },
   { id: 'stacheln', slot: 'ruecken', name: 'Stacheln', text: 'Wer ihn im Nahkampf trifft, bekommt 30 % des Schadens zurück.', colour: '#ff8a5a' },
   { id: 'fluegelchen', slot: 'ruecken', name: 'Flügelchen', text: '15 % schneller und weicht jedem vierten Treffer aus.', colour: '#f0d8ff' },
-  { id: 'sprung', slot: 'fuesse', name: 'Sprungbeine', text: 'Springt aus der Ferne auf dich zu (alle 3,5 Sekunden).', colour: '#b6e83c' },
+  { id: 'sprung', slot: 'fuesse', name: 'Sprungbeine', text: 'Duckt sich, zeigt mit einer Marke, wo er landet, und springt aus der Ferne auf dich zu (alle 3,5 Sekunden) – Schaden erst bei der Landung.', colour: '#b6e83c' },
   { id: 'saugfuesse', slot: 'fuesse', name: 'Saugfüße', text: 'Steht fest: Treffer schieben ihn nicht zurück.', colour: '#c49bff' },
   { id: 'flink', slot: 'fuesse', name: 'Flinke Füße', text: '35 % schneller.', colour: '#7aa8ff' },
   { id: 'wut', slot: 'spezial', name: 'Wut', text: 'Unter 30 % Leben: 35 % schneller, 50 % mehr Schaden, glüht rot.', colour: '#ff3a4a' },
@@ -64,6 +67,18 @@ export const MODS: readonly ModDef[] = [
   { id: 'hypnoblick', slot: 'spezial', name: 'Hypnoblick', text: 'Hat er dich nah im Blick, fixiert er dich (Augen glühen): 1 s geblendet, deine Teile greifen nicht an, und sein nächster Zwick reicht weiter und trifft sicher. Höchstens alle 8 s, danach bist du 3 s davor sicher.', colour: '#fff04a' },
   // what the Nippelzwicker's blood variant does, as a part every alien can wear
   { id: 'blutzwicker', slot: 'hand', name: 'Blutzwicker', text: 'Gezackte Zwicker: ein Treffer lässt dich 3 Sekunden bluten (höchstens 3 Wunden zugleich, Heilen stillt sie).', colour: '#e8243c' },
+  // Gespräch 5 (Lowkeys Namensliste): jede klingt nach einem Namen der Liste (`pate`)
+  { id: 'kreisch', slot: 'kopf', name: 'Kreischmaul', text: 'Kreischt alle 7 s, wenn du nah bist: du bist 1,6 Sekunden lang langsam (Laufen und Angriffe).', colour: '#ff4fd8', pate: 'Kreesh' },
+  { id: 'schwabbel', slot: 'koerper', name: 'Schwabbelleib', text: 'Wabbelt: Treffer schieben ihn kaum, und 3 Treffer prallen halb ab (alle 4 s wächst ein Polster nach).', colour: '#ff9ac8', pate: 'Gwobbler' },
+  { id: 'elektro', slot: 'koerper', name: 'Elektrohaut', text: 'Wer ihn im Nahkampf trifft, bekommt einen Schlag (60 % seines Schlags, höchstens alle 1,2 s) und ist kurz langsam.', colour: '#3ad8ff', pate: 'Zwuuk' },
+  { id: 'fress', slot: 'hand', name: 'Fressmaul', text: 'Mäuler an den Händen: heilt sich um die Hälfte des Schadens, den er dir macht.', colour: '#ff9a3a', pate: 'Mnum' },
+  { id: 'wuerg', slot: 'hand', name: 'Würgeschleim', text: 'Würgt alle 6 s einen Schleimklumpen auf dich (bis 6,5 weit): halber Schaden, und du klebst 2,5 s fest (langsam).', colour: '#a8e83a', pate: 'Gweup' },
+  { id: 'kamm', slot: 'ruecken', name: 'Stachelkamm', text: 'Stellt alle 5 s den Kamm auf und schießt 3 Stacheln im Fächer auf dich (je 35 % seines Schlags, bis 7 weit).', colour: '#ff4a6a', pate: 'Tzrak' },
+  { id: 'schleier', slot: 'ruecken', name: 'Schattenschleier', text: 'Hüllt sich alle 6 s für 2,2 s in Schatten: halb durchsichtig, jeder zweite Treffer geht daneben.', colour: '#8a5ae8', pate: 'Ghade' },
+  { id: 'trampel', slot: 'fuesse', name: 'Trampelfüße', text: 'Stampft alle 4,5 s, wenn du nah bist: eine Bebenwelle rundum (60 % seines Schlags) schubst dich weg.', colour: '#d08a3a', pate: 'Dromp' },
+  { id: 'zickzack', slot: 'fuesse', name: 'Zickzack-Beine', text: '10 % schneller, hüpft unberechenbar hin und her und weicht alle 3,5 s einem Treffer ganz aus.', colour: '#4affc8', pate: 'Wizik' },
+  { id: 'schreck', slot: 'spezial', name: 'Schreckhaft', text: 'Unter 35 % Leben erschrickt er einmal: rennt 2,5 s schnell weg und heilt dabei 30 % seines Lebens.', colour: '#ffe45a', pate: 'Eep' },
+  { id: 'unbeugsam', slot: 'spezial', name: 'Unbeugsam', text: 'Überlebt einmal einen tödlichen Treffer mit 1 Leben und ist danach eine halbe Sekunde unverwundbar.', colour: '#8fa4cc', pate: 'Brutluk' },
 ];
 export const MODS_BY_SLOT = Object.fromEntries(SLOT_IDS.map((s) => [s, MODS.filter((m) => m.slot === s)])) as Record<SlotId, ModDef[]>;
 export const modDef = (id: string | null | undefined): ModDef | undefined => MODS.find((m) => m.id === id);
@@ -136,7 +151,7 @@ export const FIELDS = {
   range: { label: 'Reichweite', min: 0.3, max: 8, step: 0.05, digits: 2, why: 'Ab welchem Abstand er angreift. Schützen brauchen mehr.' },
   cd: { label: 'Angriffspause', min: 0.3, max: 10, step: 0.1, digits: 1, why: 'Sekunden zwischen zwei Angriffen.' },
   r: { label: 'Größe', min: 0.3, max: 1.2, step: 0.05, digits: 2, why: 'Wie groß er ist: Körper, Platz und Trefferfläche.' },
-  xp: { label: 'Erfahrung', min: 1, max: 50, step: 1, digits: 0, why: 'Erfahrung für dich, wenn er besiegt ist (ab 12 auch 2 statt 1 DNA).' },
+  xp: { label: 'Erfahrung', min: 1, max: 50, step: 1, digits: 0, why: 'Erfahrung für dich, wenn er besiegt ist (DNA: 1 je Gegner, Elite 10, Wächter 25, Boss 50).' },
 } as const satisfies Record<string, { label: string; min: number; max: number; step: number; digits: number; why: string }>;
 export type FieldId = keyof typeof FIELDS;
 export const FIELD_IDS = Object.keys(FIELDS) as FieldId[];
@@ -341,6 +356,22 @@ export function setSlot(sp: Species, slot: SlotId, id: string | null): boolean {
   const fac = factorySlot(sp, slot);
   if ((id ?? null) === fac) delete slots[slot]; else slots[slot] = id ?? null;
   if (!Object.keys(slots).length) delete p.slots;
+  if (!Object.keys(p).length) delete patches[sp];
+  apply(sp);
+  changed();
+  return true;
+}
+/** Gespräch 5 (Alien-Sets): all six places at once – `slots[s]` is the change for place `s`, a missing or null entry EMPTIES that place.
+ * One save, one call to the listeners. An id in the wrong place refuses the whole call (false, nothing changed). */
+export function setSlots(sp: Species, slots: Partial<Record<SlotId, string | null>>): boolean {
+  if (SLOT_IDS.some((s) => { const id = slots[s]; return !!id && !fitsSlot(s, id); })) return false;
+  const p = (patches[sp] ??= {});
+  const out: Partial<Record<SlotId, string | null>> = {};
+  for (const s of SLOT_IDS) {
+    const id = slots[s] ?? null, fac = factorySlot(sp, s);
+    if (id !== fac) out[s] = id;
+  }
+  if (Object.keys(out).length) p.slots = out; else delete p.slots;
   if (!Object.keys(p).length) delete patches[sp];
   apply(sp);
   changed();

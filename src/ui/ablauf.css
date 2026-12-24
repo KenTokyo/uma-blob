@@ -1,0 +1,81 @@
+/* Gespräch 10, Phase 3 (Schritt 5): der ganze Ablauf – Werte-Level-up-Karten, Mutationswahl / Verbesserung, Tutorial-Blase,
+   Ergebnis mit Held und Mutationen, Heldenwechsel als eigenes Blatt. Handy zuerst, im Look der Kampf-Oberfläche (style.css). */
+
+/* ---- value level-up: the gain big under the name, one line before › after */
+.levelup .pick .plus { font-family: "Lilita One", Fredoka, sans-serif; font-size: 24px; line-height: 1; color: #fff6c8; text-shadow: 0 0 12px var(--c), 0 2px 5px rgba(20, 4, 34, 0.8); }
+.levelup .pick[data-kind="attr"] .art .ico, .levelup .pick[data-kind="attr"] .art svg { width: 70%; height: 70%; filter: drop-shadow(0 0 12px var(--c)); }
+.levelup .pick[data-kind="attr"] .vals { margin-top: auto; }
+.levelup .pick[data-kind="attr"] .val { font-size: 12px; }
+/* one or two cards (an upgrade with few parts): they stay card-sized, side by side in the middle */
+.levelup .picks.n1 .pick, .levelup .picks.n2 .pick { max-width: 220px; }
+/* the stage's choices stand out from a level-up: mutation green-gold, upgrade orange */
+.levelup.wahl-mutation .lvlhead h1 span { color: #b8ff7a; }
+.levelup.wahl-verbesserung .lvlhead h1 span { color: #ffc062; }
+/* Auftrag 003: the random value on top – a hint under the head, the chance on each card, the gift's words over the blob in its colour */
+.levelup .lvlhead .zufall-hinweis { display: block; margin-top: 2px; font-style: normal; font-weight: 700; color: #ffe27a; }
+.levelup .pick[data-kind="attr"] .xtra { font-size: 10.5px; opacity: 0.85; }
+.num.wort { font-size: 22px; color: var(--c, #fff); filter: drop-shadow(0 0 8px var(--c, #fff)); }
+.num.wort.zufall { font-size: 20px; }
+
+/* ---- the tutorial: a speech bubble over the button it explains, the button glows */
+#hud .tut { position: absolute; z-index: 6; width: min(270px, calc(100vw - 24px)); padding: 10px 12px 10px; border-radius: 16px; pointer-events: auto;
+  color: #fff; font-size: 12.5px; line-height: 1.3; animation: tut-in 0.45s var(--spring) backwards; transition: opacity 0.2s, translate 0.2s; }
+/* Runde 2: the buttons stand at the bottom in the middle – the bubble centred over them, the arrow's tip over its button (--pfeil from the left,
+   src/ui/tutorial.ts `blasenLage`); while the target list is open the bubble steps aside (the list opens upwards, under it) */
+#hud .tut::after { content: ""; position: absolute; bottom: -9px; left: calc(var(--pfeil, 40px) - 9px); width: 18px; height: 18px; rotate: 45deg;
+  background: rgba(48, 18, 66, 0.92); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#hud .tut small { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; color: #7affd8; text-transform: uppercase; }
+#hud .tut b { display: block; margin: 2px 0 3px; font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 16px; color: #ffe27a; }
+#hud .tut p { margin: 0; }
+#hud .tut .tut-skip { margin-top: 8px; min-height: 36px; padding: 4px 12px; border-radius: 12px; font: inherit; font-size: 12px; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); }
+#hud .tut.wechsel { opacity: 0; translate: 0 8px; }
+#hud.ziel-offen .tut { opacity: 0; pointer-events: none; }
+#hud .tut.fertig { text-align: center; }
+#hud .tut.fertig::after { display: none; }
+@keyframes tut-in { from { opacity: 0; translate: 0 14px; scale: 0.9; } }
+#hud .tut-hl { position: relative; z-index: 2; animation: tut-hl 1.1s ease-in-out infinite; }
+@keyframes tut-hl { 0%, 100% { box-shadow: 0 0 0 0 rgba(122, 255, 216, 0.85), 0 0 18px rgba(122, 255, 216, 0.6); } 60% { box-shadow: 0 0 0 10px rgba(122, 255, 216, 0), 0 0 28px rgba(122, 255, 216, 0.9); } }
+
+/* ---- result / defeat: the hero and the mutations */
+.result .r-held { margin: -4px 0 0; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
+.result .r-held b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 20px; color: color-mix(in srgb, var(--c) 60%, #fff); text-shadow: 0 0 12px var(--c); }
+.result .r-held span { font-size: 12px; opacity: 0.85; }
+.result .r-muts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.result .r-mut { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px 2px 3px; border-radius: 14px; font-size: 12.5px; font-weight: 600;
+  background: color-mix(in srgb, var(--c, #fff) 20%, rgba(20, 4, 34, 0.5)); border: 1px solid color-mix(in srgb, var(--c, #fff) 70%, transparent); }
+.result .r-mut img { width: 26px; height: 26px; }
+.result .r-mut small { font-weight: 500; opacity: 0.8; }
+.result .r-mut .r-grad { font-weight: 700; opacity: 0.95; color: color-mix(in srgb, var(--c, #fff) 55%, #fff); }
+.result .r-mut.leer { padding: 3px 10px; opacity: 0.7; font-weight: 500; }
+
+/* ---- „Held wechseln“: the hero choice of the lobby as a sheet of its own */
+.overlay.held-wechsel { padding: 0; background: rgba(20, 4, 34, 0.55); }
+.overlay.held-wechsel .hw-sheet { position: absolute; inset: 0; }
+
+/* Auftrag 004: slot on the mutation card, its named synergy, the changing value of a passive mutation */
+.levelup .pick .head { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 2px 6px; }
+.levelup .pick .slot { font-size: 10.5px; font-weight: 700; line-height: 1.15; letter-spacing: 0.04em; text-transform: uppercase; color: #fff1d8; opacity: 0.92; }
+.levelup .pick .synergie { width: 100%; padding: 2px 6px; border-radius: 9px; font-size: 10px; font-weight: 600; line-height: 1.2; color: #e6d4ff; background: rgba(180, 120, 255, 0.14); border: 1px solid rgba(206, 164, 255, 0.55); }
+.levelup .pick .synergie em { font-style: normal; font-weight: 700; color: #d8b4ff; }
+@media (min-width: 700px) { .levelup .pick .slot { font-size: 12px; } .levelup .pick .synergie { font-size: 12px; } }
+
+/* Auftrag 009/010: Herkunft, kurze Kernzeile und Schadensart auf der Auswahlkarte */
+.levelup .pick .von { font-size: 11px; font-weight: 600; line-height: 1.15; color: #ffe9b8; opacity: 0.92; }
+.levelup .pick .art-badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 9px; font-size: 10.5px; font-weight: 700; line-height: 1.25; color: #d8fff5; background: rgba(122, 255, 216, 0.14); border: 1px solid rgba(122, 255, 216, 0.5); }
+
+/* Overnight 01: neu verdiente Planetensterne und Galaxie-Fortschritt im Ergebnis */
+.r-sterne { display: flex; flex-direction: column; gap: 0.15em; margin: 0.55em 0; padding: 0.55em 0.75em; border-radius: 0.9em; background: linear-gradient(150deg, rgba(255, 211, 90, 0.16), rgba(180, 108, 255, 0.12)); border: 1px solid rgba(255, 220, 130, 0.42); color: #fff3d0; text-align: left; }
+.r-sterne b { color: #ffe38a; font-size: 1.05em; }
+.r-sterne span { font-size: 0.86em; }
+.r-sterne small { color: #d8cdf2; font-size: 0.78em; }
+
+/* Drei Ziele des Laufs im scrollbaren Teil der Ergebnisansicht. */
+.r-sternziele { min-width: 0; max-width: 100%; overflow-wrap: anywhere; text-align: left; font-size: 13px; line-height: 1.4;
+  border-radius: 15px; border: 1px solid var(--line); background: #17092655; font-variant-numeric: tabular-nums; }
+.r-sternziele summary { min-height: 46px; padding: 12px; font-size: 15px; font-weight: 600; color: #ffe487; cursor: pointer; touch-action: manipulation; }
+.r-sternziele summary:focus-visible { outline: 2px solid #ffe487; outline-offset: -3px; }
+.r-sternziele [data-sternziel] { border-top: 1px solid var(--line); padding: 8px 12px; }
+.sz-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin-bottom: 3px; color: #aff9ef; }
+.sz-kopf [data-status="Neu verdient"] { color: #ffe487; }
+.sz-kopf [data-status="Verfehlt"], .sz-grund { color: #ffadbd; }
+.sz-kopf [data-status="In diesem Modus nicht verfügbar"] { color: #d8cdf2; }

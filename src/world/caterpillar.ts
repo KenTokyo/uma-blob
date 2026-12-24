@@ -1,9 +1,11 @@
-/** The huge plated caterpillar looming at the edge: it breathes, watches the blob and blinks when something booms. */
+/** The huge plated caterpillar looming at the edge: it breathes, watches the blob and blinks when something booms.
+ * Gespräch 8, Schritt 2: `relayout()` puts it onto the live CATERPILLAR place (its body does not depend on the place, so the meshes stay and only
+ * move onto the new ground) and hides it when the level has none (`HAS_CATERPILLAR`); then rear / boom / update do nothing and never throw. */
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, rng, TAU } from '../core/math.ts';
 import { at, along, ball, Builder, cap, cone, mixCol, tube } from '../gfx/builder.ts';
 import { litMaterial, outlineMaterial } from '../gfx/materials.ts';
-import { CATERPILLAR, groundHeight } from '../game/layout.ts';
+import { CATERPILLAR, groundHeight, HAS_CATERPILLAR } from '../game/layout.ts';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -62,14 +64,10 @@ export class Caterpillar {
       }
       mesh(body, seg);
       mesh(plate, seg);
-      const x = -2.7 + i * 1.34, z = Math.sin(i * 0.65 + 0.4) * 0.75 - 0.3;
-      const pos = v(CATERPILLAR.x + x, groundHeight(CATERPILLAR.x + x, CATERPILLAR.z + z) - 0.08, CATERPILLAR.z + z);
-      seg.position.copy(pos);
-      seg.rotation.y = -Math.cos(i * 0.65 + 0.4) * 0.42;
-      this.rest.push(pos.clone());
       this.segments.push(seg);
       this.group.add(seg);
     }
+    this.place();
 
     const hs = 1.38;
     const face = new Builder();
@@ -99,9 +97,37 @@ export class Caterpillar {
       this.feelers.push(fm);
       this.head.add(fm);
     }
-    this.head.position.set(this.rest[0].x - 1.35, this.rest[0].y + 1.15, this.rest[0].z + 0.35);
-    this.head.rotation.y = -0.6;
+    this.placeHead();
     this.group.add(this.head);
+    this.group.visible = HAS_CATERPILLAR;
+  }
+
+  /** the segments' resting places on the ground round the live CATERPILLAR */
+  private place() {
+    this.rest = this.segments.map((seg, i) => {
+      const x = -2.7 + i * 1.34, z = Math.sin(i * 0.65 + 0.4) * 0.75 - 0.3;
+      const pos = v(CATERPILLAR.x + x, groundHeight(CATERPILLAR.x + x, CATERPILLAR.z + z) - 0.08, CATERPILLAR.z + z);
+      seg.position.copy(pos);
+      seg.rotation.set(0, -Math.cos(i * 0.65 + 0.4) * 0.42, 0);
+      seg.scale.setScalar(1);
+      return pos.clone();
+    });
+  }
+  private placeHead() {
+    this.head.position.set(this.rest[0].x - 1.35, this.rest[0].y + 1.15, this.rest[0].z + 0.35);
+    this.head.rotation.set(0, -0.6, 0);
+    this.head.scale.setScalar(1);
+  }
+
+  /** put it where the level that plays now has it (same object, hooks stay); hidden when the level has no caterpillar */
+  relayout() {
+    this.rearT = -1;
+    this.startle = 0;
+    this.blink = 0;
+    this.t = 0;
+    this.place();
+    this.placeHead();
+    this.group.visible = HAS_CATERPILLAR;
   }
 
   /** seconds into rearing up, below zero while resting */
@@ -109,14 +135,15 @@ export class Caterpillar {
   /** told when the front comes crashing down again */
   onSlam: ((x: number, z: number) => void) | null = null;
 
-  rear() { if (this.rearT < 0) this.rearT = 0; this.blink = 0; }
+  rear() { if (!HAS_CATERPILLAR) return; if (this.rearT < 0) this.rearT = 0; this.blink = 0; }
 
   /** where the head is, for the camera */
   get face() { return { x: this.head.position.x + 1.2, z: this.head.position.z }; }
 
-  boom(strength = 1) { this.startle = Math.max(this.startle, strength); this.blink = 0.28; }
+  boom(strength = 1) { if (!HAS_CATERPILLAR) return; this.startle = Math.max(this.startle, strength); this.blink = 0.28; }
 
   update(dt: number, lookX: number, lookZ: number) {
+    if (!HAS_CATERPILLAR) return;
     this.t += dt;
     this.startle = damp(this.startle, 0, 2.2, dt);
     let lift = 0;

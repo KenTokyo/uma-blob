@@ -1,0 +1,141 @@
+/* Regler und Auswahllisten des Game-Master-Bereichs (src/ui/gmregler.ts). Größen in em der Grundgröße des Overlays (Handy hochkant 375 px ≈ 39 em,
+   1 em ≈ 9,5 – 11,5 px): alles, was man antippt, ist mindestens 4,8 em hoch (≥ 46 px). Farbe: --rc (Füllung, Standard --c der Seite).
+   In Schleifen bewegt sich nichts; beim Ziehen ändern sich nur --p (Füllung, Daumen) und die Zahl. */
+
+/* ---------------------------------------------------------------- Regler */
+.rg { --rc: var(--c, #7affd8); --p: 0; display: flex; flex-direction: column; gap: 0.4em; min-width: 0; }
+.rg-kopf { display: flex; align-items: center; gap: 0.6em; min-width: 0; }
+.rg-name { flex: 1 1 auto; min-width: 0; font-size: 1.25em; font-weight: 600; line-height: 1.2; color: rgba(255, 255, 255, 0.9); overflow-wrap: anywhere; }
+.rg-name small { display: block; font-size: 0.82em; font-weight: 500; opacity: 0.72; }
+.rg-zahl {
+  flex: none; display: inline-flex; align-items: center; gap: 0.2em; min-height: 4.8em; padding: 0 0.9em; border-radius: 1.3em; cursor: text;
+  background: rgba(8, 2, 20, 0.62); border: 1.5px solid color-mix(in srgb, var(--rc) 50%, transparent);
+  box-shadow: inset 0 0.15em 0.5em rgba(0, 0, 0, 0.35); transition: border-color 0.2s, box-shadow 0.2s;
+}
+.rg-zahl:focus-within { border-color: #7affd8; box-shadow: inset 0 0.15em 0.5em rgba(0, 0, 0, 0.35), 0 0 1em rgba(122, 255, 216, 0.4); }
+.rg-feld {
+  width: 3.3em; min-width: 0; padding: 0; border: 0; outline: none; background: none; text-align: right;
+  font-family: "Lilita One", Fredoka, sans-serif; font-size: max(16px, 1.75em); line-height: 1.2; color: #fff; font-variant-numeric: tabular-nums;
+}
+.overlay.gm .rg-feld:focus-visible { outline: none; }
+.rg-feld:disabled { color: rgba(255, 255, 255, 0.55); }
+.rg-vor, .rg-einheit { font-family: "Lilita One", Fredoka, sans-serif; font-size: 1.5em; color: color-mix(in srgb, var(--rc) 45%, #fff); }
+.rg-wort { flex: none; max-width: 9em; font-size: 1.15em; font-weight: 700; line-height: 1.15; color: color-mix(in srgb, var(--rc) 40%, #fff); }
+.rg-wort:empty { display: none; }
+.rg-reihe { display: flex; align-items: center; gap: 0.4em; min-width: 0; }
+.rg-pm {
+  flex: none; display: grid; place-items: center; width: 2.6em; height: 2.6em; border-radius: 50%; font-size: 1.85em; font-weight: 700; line-height: 1; color: #fff;
+  background: rgba(255, 255, 255, 0.1); border: 1.5px solid rgba(190, 255, 238, 0.55); transition: transform 0.25s var(--spring, ease), opacity 0.2s;
+}
+.rg-pm:active { transform: scale(0.9); }
+.rg-pm:disabled { opacity: 0.3; }
+.rg-bahn {
+  position: relative; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; height: 4.8em; padding: 0 1.5em; border-radius: 999px;
+  cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.rg-schiene {
+  position: relative; display: block; width: 100%; height: 1.1em; border-radius: 999px;
+  background: rgba(8, 2, 20, 0.6); border: 1px solid rgba(160, 255, 232, 0.25); box-shadow: inset 0 0.15em 0.4em rgba(0, 0, 0, 0.45);
+}
+.rg-fuell {
+  position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 40%, #2a0c38), var(--rc));
+  box-shadow: 0 0 0.8em color-mix(in srgb, var(--rc) 45%, transparent);
+}
+.rg-werk {
+  position: absolute; top: -0.6em; bottom: -0.6em; left: calc(var(--w, 0) * 100%); width: 0.32em; margin-left: -0.16em; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8); box-shadow: 0 0 0.4em rgba(255, 255, 255, 0.55); opacity: 0.35; transition: opacity 0.2s;
+}
+.rg.ab .rg-werk { opacity: 0.9; }
+.rg-daumen {
+  position: absolute; top: 50%; left: calc(var(--p) * 100%); width: 3em; height: 3em; margin: -1.5em 0 0 -1.5em; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, color-mix(in srgb, var(--rc) 55%, #fff) 50%, var(--rc));
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0.2em 0.6em rgba(20, 4, 34, 0.6), 0 0 0.9em color-mix(in srgb, var(--rc) 55%, transparent);
+  transition: transform 0.2s var(--spring, ease);
+}
+.rg.zieht .rg-daumen, .rg-bahn:active .rg-daumen { transform: scale(1.18); }
+.overlay.gm .rg-bahn:focus-visible { outline: none; }
+.rg-bahn:focus-visible .rg-daumen { box-shadow: 0 0 0 3px #ffd35a, 0 0 1.2em rgba(255, 211, 90, 0.6); }
+.rg.aus { opacity: 0.45; }
+.rg.aus .rg-bahn { cursor: default; }
+.rg.grenze .rg-zahl { border-color: #ffb060; animation: lob-nope 0.42s ease; }
+
+/* eine Zeile: − Schiene + Zahl */
+.rg-eng { flex-direction: row; align-items: center; gap: 0.4em; }
+.rg-eng .rg-reihe { order: 1; flex: 1 1 auto; }
+.rg-eng .rg-kopf { order: 2; flex: none; }
+.rg-eng .rg-wort { display: none; }
+
+/* ---------------------------------------------------------------- Auswahlliste: der Knopf */
+.al { position: relative; min-width: 0; }
+.al-vorrat, .al-vorrat[hidden] { display: none !important; }
+.al-knopf {
+  display: flex; align-items: center; gap: 0.8em; width: 100%; min-height: 5.2em; padding: 0.5em 1em 0.5em 0.6em; border-radius: 1.4em; text-align: left; color: #fff;
+  background: rgba(8, 2, 20, 0.55); border: 1.5px solid color-mix(in srgb, var(--c, #7affd8) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); transition: border-color 0.2s, box-shadow 0.2s, transform 0.25s var(--spring, ease);
+}
+.al-knopf:active { transform: scale(0.98); }
+.al-knopf:disabled { opacity: 0.45; }
+.al.offen .al-knopf { border-color: #7affd8; box-shadow: 0 0 1em rgba(122, 255, 216, 0.35); }
+.al-bild {
+  --f: var(--c, #7affd8);
+  flex: none; display: grid; place-items: center; width: 3.6em; height: 3.6em; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--f) 55%, #fff 25%), color-mix(in srgb, var(--f) 35%, #1a0628) 75%);
+  border: 1.5px solid color-mix(in srgb, var(--f) 70%, transparent);
+}
+.al-bild img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.al-bild svg { width: 64%; height: 64%; }
+.al-punkt { background: radial-gradient(circle at 38% 32%, #fff 0, var(--f) 36%, color-mix(in srgb, var(--f) 40%, #2a0c38) 100%); }
+.al-ohne { background: rgba(255, 255, 255, 0.06); border-style: dashed; }
+.al-txt { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
+.al-txt b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.6em; line-height: 1.1; overflow-wrap: anywhere; }
+.al-txt small { font-size: 1.15em; font-weight: 500; line-height: 1.25; opacity: 0.75; overflow-wrap: anywhere; }
+.al-pfeil { flex: none; display: grid; place-items: center; width: 2em; height: 2em; transition: transform 0.25s var(--spring, ease); }
+.al-pfeil::before { content: ""; width: 0.75em; height: 0.75em; margin-top: -0.35em; border-right: 0.24em solid #aaffea; border-bottom: 0.24em solid #aaffea; transform: rotate(45deg); }
+.al.offen .al-pfeil { transform: rotate(180deg); }
+
+/* ---------------------------------------------------------------- Auswahlliste: offen (am Handy ein Blatt von unten, am Rechner eine Klappliste) */
+.al-lage { position: fixed; inset: 0; z-index: 80; font-size: inherit; }
+.al-schleier { position: absolute; inset: 0; }
+.al-lage.blatt .al-schleier { background: rgba(6, 1, 14, 0.55); animation: al-blende 0.2s ease-out; }
+.al-liste {
+  position: absolute; display: flex; flex-direction: column; overflow: hidden; color: #fff;
+  background: linear-gradient(180deg, rgba(44, 14, 70, 0.98), rgba(18, 4, 32, 0.99));
+  border: 1.5px solid color-mix(in srgb, var(--c, #7affd8) 60%, transparent);
+  box-shadow: 0 1.2em 3em rgba(6, 1, 14, 0.65), 0 0 2em color-mix(in srgb, var(--c, #7affd8) 22%, transparent);
+}
+.al-lage.blatt .al-liste {
+  left: 0; right: 0; bottom: 0; max-width: 60em; max-height: min(72vh, 60em); margin: 0 auto; border-bottom: 0;
+  border-radius: 2.2em 2.2em 0 0; padding-bottom: var(--safe-b, 0px); animation: al-hoch 0.3s var(--spring, ease-out);
+}
+.al-lage.blatt .al-liste::before { content: ""; align-self: center; flex: none; width: 4.4em; height: 0.45em; margin-top: 0.8em; border-radius: 999px; background: rgba(255, 255, 255, 0.3); }
+.al-lage.klapp .al-liste {
+  left: var(--x, 1em); top: var(--y, 1em); width: var(--bw, 30em); min-width: 26em; max-width: calc(100vw - 2em); max-height: min(var(--mh, 46em), 46em);
+  border-radius: 1.4em; transform-origin: 50% 0; animation: al-klapp 0.18s ease-out;
+}
+.al-lage.klapp.oben .al-liste { top: auto; bottom: var(--y, 1em); transform-origin: 50% 100%; }
+.al-kopf { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.6em 0.8em 0.4em 1.4em; }
+.al-kopf b { font-family: "Lilita One", Fredoka, sans-serif; font-weight: 400; font-size: 1.8em; line-height: 1.1; color: color-mix(in srgb, var(--c, #7affd8) 25%, #fff); }
+.al-lage.klapp .al-kopf { display: none; }
+.al-x {
+  flex: none; display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; font-size: 2em; line-height: 1; color: #fff;
+  background: rgba(255, 255, 255, 0.1); border: 1.5px solid rgba(190, 255, 238, 0.5);
+}
+.al-rolle { display: flex; flex-direction: column; gap: 0.3em; min-height: 0; padding: 0.4em 0.6em 1em; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.al-ein {
+  position: relative; display: flex; align-items: center; gap: 0.8em; min-height: 5.6em; padding: 0.5em 3em 0.5em 0.8em; border-radius: 1.2em; text-align: left; color: #fff;
+  background: rgba(255, 255, 255, 0.04); border: 1.5px solid transparent; transition: background 0.15s, border-color 0.15s;
+}
+.al-ein.cur, .al-ein:hover { background: rgba(122, 255, 216, 0.12); }
+.al-ein.sel { background: color-mix(in srgb, var(--c, #7affd8) 18%, transparent); border-color: color-mix(in srgb, var(--c, #7affd8) 70%, transparent); }
+.al-ein.sel::after { content: "✓"; position: absolute; right: 0.9em; top: 50%; transform: translateY(-50%); font-size: 1.7em; font-weight: 700; color: #7affd8; }
+.al-ein:disabled { opacity: 0.4; }
+.overlay.gm .al-ein:focus-visible { outline-offset: -2px; }
+
+@keyframes al-blende { from { opacity: 0; } }
+@keyframes al-hoch { from { transform: translateY(100%); } }
+@keyframes al-klapp { from { opacity: 0; transform: scaleY(0.9); } }
+@media (prefers-reduced-motion: reduce) {
+  .al-lage .al-liste, .al-lage .al-schleier { animation: none; }
+}

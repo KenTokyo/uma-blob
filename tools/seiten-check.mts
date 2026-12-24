@@ -3,19 +3,22 @@
  *    workshop is no tile any more, it lives in the game master's area)
  *  - every page builds as clean markup: name, sentence, "Das kommt hier hin", the "Vorschau" tag and the "kommt bald" sign, the way back on top and at the foot,
  *    and no button in the sketch (it must not pretend that something works)
- *  - what each page promises: the own blob and locked places, the six real species with dashes, example names, six locked badges, a tree of locked knots,
+ *  - what each page promises: the three heroes UMA, PIP, BORK with their values from helden.ts (all unlocked, the chosen one marked), the six real species with dashes, example names, six locked badges, a tree of locked knots,
  *    example values with prices in points, look cards with prices in crystals and no money, no payment words anywhere
  *  - lobbyseiten.css: braces, animations, variables, classes (all styled, none dead), loops only over transform / opacity, buttons stand still
  *  - run for real on the small browser stand-in (tools/minidom.mts): the HUD opens each page over the lobby (lobby stopped, nothing paused), every way back
  *    (button on top, button at the foot, tap beside the page, Esc) brings the lobby back, a dimmed part only ticks and shakes, nothing stays open or listening
  * How it looks is judged on the screen by the owner. */
 import { readFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
+import { registerHooks, stripTypeScriptTypes } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { FakeEl, FakeEvent, installDom } from './minidom.mts';
 
 registerHooks({
   load(url, ctx, next) {
     if (url.endsWith('.css')) return { format: 'module', source: '', shortCircuit: true };
+    // the HUD pulls the shared spiel-kit (TypeScript in node_modules): Node does not strip the types there by itself
+    if (url.includes('/node_modules/') && url.endsWith('.ts')) return { format: 'module', source: stripTypeScriptTypes(readFileSync(fileURLToPath(url), 'utf8')), shortCircuit: true };
     return next(url, ctx);
   },
 });
@@ -23,26 +26,36 @@ registerHooks({
 let bad = 0;
 const ok = (cond: boolean, text: string) => { console.log(`${cond ? '✓' : '✗'} ${text}`); if (!cond) bad++; };
 const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-const dom = installDom({ fine: true });
+const dom = installDom({ fine: true, storage: true });
 const { clock } = dom;
 
+(globalThis as Record<string, unknown>).Element ??= FakeEl;
 const { Lobby } = await import('../src/ui/lobby.ts');
 const { Hud } = await import('../src/ui/hud.ts');
 const { TILES, READY_TILES, PLANETS } = await import('../src/ui/lobbydata.ts');
 const { SEITEN, SEITEN_IDS, isSeite, seitenHtml } = await import('../src/ui/lobbyseiten.ts');
 const { BASE_SPECIES, PARTS } = await import('../src/game/data.ts');
-const { BLOB_PLACES } = await import('../src/ui/seiten/blobs.ts');
+const { HEROES, HERO_IDS, setHero } = await import('../src/game/helden.ts');
+const { statRows, heroCard, STAT_DEFS } = await import('../src/ui/heldenwahl.ts');
+const { pickerHtml, profileHtml, stepHero } = await import('../src/ui/seiten/blobs.ts');
+const { usePreviewEnv } = await import('../src/ui/heldenwahl3d.ts');
+const THREE = await import('three');
+const STAT_KEYS = STAT_DEFS.map((d) => d.key);
 const { UMA_COLUMNS, UMA_SPECIES } = await import('../src/ui/seiten/uma.ts');
-const { BADGES } = await import('../src/ui/seiten/erfolge.ts');
+const { BADGES, erfolgeKopfHtml, erfolgeListeHtml, erfolgeFilterHtml, erfolgeTopHtml } = await import('../src/ui/seiten/erfolge.ts');
 const { BRANCHES } = await import('../src/ui/seiten/talente.ts');
-const { PUNKTE_ITEMS } = await import('../src/ui/seiten/punkteshop.ts');
+const { PUNKTE_ITEMS, shopKopfHtml, shopListeHtml, shopZeileHtml } = await import('../src/ui/seiten/punkteshop.ts');
+const { erfolgeUebersicht } = await import('../src/game/erfolge.ts');
+const { shopZeilen } = await import('../src/game/sternshop.ts');
+const { leereRaenge } = await import('../src/game/sternshopWerte.ts');
+const { gibSterne } = await import('../src/game/freischalt.ts');
 const { SKINS } = await import('../src/ui/seiten/skinshop.ts');
 const { FRIEND_ROWS } = await import('../src/ui/seiten/freunde.ts');
 const { RANK_ROWS } = await import('../src/ui/seiten/rangliste.ts');
 
 const art = {
   hero: 'hero.png', heroWith: () => 'hero2.png', speciesWith: () => 'sp.png',
-  species: { zwick: 'z.png', falter: 'f.png', panzer: 'p.png', spucker: 's.png', heiler: 'h.png', nippel: 'n.png' },
+  species: { zwick: 'z.png', falter: 'f.png', panzer: 'p.png', spucker: 's.png', heiler: 'h.png', nippel: 'n.png', schimmerfalter: 'sf.png', schimmerlaeufer: 'sl.png', schimmerkriecher: 'sk.png' },
 };
 const state = { name: 'Zora <b>', level: 4, blobs: 1, punkte: 12345, kristalle: 8 };
 const EIGHT = ['blobs', 'uma', 'freunde', 'rangliste', 'erfolge', 'talente', 'punkteshop', 'skinshop'] as const;
@@ -76,20 +89,61 @@ ok(new Set(SEITEN_IDS.map((id) => pages[id])).size === 8, 'jede Seite sieht ande
 
 // ---------------------------------------------------------------- what each page promises
 {
-  const h = pages.blobs, s = stageOf(h);
-  ok(s.includes('src="hero.png"') && text(s).includes('Zora <b>') && text(s).includes('freigeschaltet') && !s.includes('<b>Zora <b></b>'), 'Blobs: der eigene Blob (Bild des Spiels, Name als Text) steht als „freigeschaltet“ da');
-  ok(count(s, /class="pg-blob shut"/g) === BLOB_PLACES && BLOB_PLACES >= 3 && BLOB_PLACES <= 4 && count(s, /class="pg-pic sil"/g) === BLOB_PLACES && count(s, /pg-lockbadge/g) === BLOB_PLACES, `Blobs: ${BLOB_PLACES} gesperrte Silhouetten-Plätze mit Schloss`);
-  ok(count(s, /data-ghost/g) === BLOB_PLACES, 'Blobs: nur die leeren Plätze sind abgeblendet, der eigene Blob nicht');
+  // Blobs is built like the lobby's planet choice: the chooser fills the left card, the profile tops the right column, "Das kommt hier hin" sits small below
+  const h = pages.blobs, s = stageOf(h), t = text(h);
+  const card = h.slice(h.indexOf('<section class="pg-card"'), h.indexOf('<div class="pg-side">'));
+  const side = h.slice(h.indexOf('<div class="pg-side">'), h.indexOf('<section class="pg-view"'));
+  ok(h.includes('class="pg-body pg-eigen"') && card.includes('data-pick') && !card.includes('pg-coming') && side.includes('data-prof') && !card.includes('data-prof') && h.indexOf('data-prof') < h.indexOf('class="pg-view"'),
+    'Blobs: links der Blob-Wähler in der Karte, rechts oben das Profil, darunter der Vorschau-Rahmen');
+  ok(/<div class="pg-bar"><h2>Das kommt hier hin<\/h2>/.test(h) && count(s, /<li style="--i:\d">/g) === SEITEN.blobs.coming.length && s.startsWith('<ul class="pg-later">') && !/<button/.test(s) && text(h).includes(SEITEN.blobs.note!),
+    'Blobs: „Das kommt hier hin“ steht klein im Vorschau-Rahmen unter dem Profil (ohne Knöpfe), die Hinweis-Zeile zum Wählen nach „Starten“ bleibt');
+  ok(count(card, /data-pick-go="-1"/g) === 1 && count(card, /data-pick-go="1"/g) === 1 && count(card, /class="pg-dot[^"]*" type="button" data-pick-to="\d"/g) === 3 && count(card, /<canvas class="pg-gl/g) === 3,
+    'Blobs: zwei Pfeile ‹ ›, drei Punkte (einer je Blob), je Blob eine Zeichenfläche für die 3D-Vorschau');
+  ok(/class="pg-dot on"[^>]*data-pick-to="0"/.test(card) && count(card, /pg-dot on/g) === 1 && card.includes('data-hero="uma"') && /class="pg-gl on" data-pick-gl="uma"/.test(card) && count(card, /pg-hero-body/g) === 1,
+    'Blobs: ohne Speicher startet der Wähler auf UMA (Punkt 1 leuchtet, ein großer CSS-Blob als Ersatz)');
+  ok(t.includes(`${HEROES.uma.name} ${HEROES.uma.role}`) && count(card, /freigeschaltet/g) === 1 && count(card, />gewählt</g) === 1, 'Blobs: Name, Rolle, „freigeschaltet“ und „gewählt“ (UMA ist gewählt)');
+  ok(count(h, /class="pg-hero"/g) === 1 && count(h, /class="pg-prof"/g) === 1 && count(h, /<ul class="pg-stats"/g) === 1 && !/<img\b/.test(card.slice(card.indexOf('data-pick'))), 'Blobs: genau ein großer Blob und ein Profil (nicht mehr drei Karten nebeneinander)');
+
+  // the profile of every blob: the seven values from heroCard/statRows and what is special
+  for (const id of HERO_IDS) {
+    const p = profileHtml(id), c = heroCard(HEROES[id]), pt = text(p);
+    const rows = statRows(HEROES[id]);
+    ok(rows.length === 7 && rows.every((r) => p.includes(`<li data-stat="${r.key}"><abbr title="${r.name}">${r.label}</abbr><span class="pg-meter" aria-hidden="true"><i style="--k:${r.share.toFixed(3)}"></i></span><b>${r.text}</b></li>`))
+      && ['HP', 'STR', 'INT', 'AGI', 'Mana', 'Tempo', 'Krit'].every((l) => p.includes(`>${l}</abbr>`)),
+      `Blobs/${c.name}: alle sieben Werte (HP, STR, INT, AGI, Mana, Tempo, Krit) als Balken mit Zahl, aus statRows wie die Heldenwahl`);
+    ok(pt.includes('Besonderheiten') && pt.includes(`Angriff ${c.primary.name} ${c.primary.range} ${c.primary.line}`) && pt.includes(`Spezial ${c.special.name} ${c.special.line} ${c.special.cost}`),
+      `Blobs/${c.name}: Besonderheiten – Angriff „${c.primary.name}“ (${c.primary.range}, ${c.primary.line}), Spezial „${c.special.name}“ mit Wirkung und ${c.special.cost}`);
+    ok(c.passive ? pt.includes(`Passiv ${c.passive}`) : !pt.includes('Passiv'), `Blobs/${c.name}: Passiv ${c.passive ? `„${c.passive}“` : 'gibt es nicht und steht nicht da'}`);
+    ok(p.includes(`>${c.name}</h2>`) && pt.includes(c.text) && p.includes(`--h:${c.colour}`), `Blobs/${c.name}: Profil mit Name, Satz und Farbe des Blobs`);
+  }
+  ok(HERO_IDS.some((id) => profileHtml(id).includes('--k:1.000')) && STAT_KEYS.every((k) => HERO_IDS.some((id) => statRows(HEROES[id]).find((r) => r.key === k)!.share === 1)), 'Blobs: der Beste je Wert hat den vollen Balken');
+  ok(stepHero('uma', 1) === 'pip' && stepHero('bork', 1) === 'uma' && stepHero('uma', -1) === 'bork' && stepHero('pip', -1) === 'uma', 'Blobs: weiter und zurück gehen rundherum (BORK → UMA, UMA → BORK)');
+
+  const g = globalThis as { localStorage: unknown }, keep = g.localStorage, box = new Map<string, string>();
+  g.localStorage = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => { box.set(k, v); } };
+  setHero('bork');
+  const b2 = seitenHtml('blobs', { art: art as never, state });
+  g.localStorage = keep;
+  ok(b2.includes('data-hero="bork"') && /class="pg-dot on"[^>]*data-pick-to="2"/.test(b2) && b2.includes(`>${HEROES.bork.name}</h2>`) && count(b2, />gewählt</g) === 1, 'Blobs: mit gespeichertem BORK startet der Wähler auf BORK (Punkt 3, Profil von BORK, „gewählt“)');
+  ok(pickerHtml('pip', 'uma').includes('data-hero="pip"') && !pickerHtml('pip', 'uma').includes('>gewählt<') && pickerHtml('pip', 'pip').includes('>gewählt<'), 'Blobs: „gewählt“ steht nur beim Blob, der in den Lauf geht');
+}
+{
+  // every other page looks exactly as before: no own part, the head card with "Das kommt hier hin", the sketch under "Ausblick"
+  for (const id of SEITEN_IDS.filter((x) => x !== 'blobs' && x !== 'erfolge' && x !== 'punkteshop')) {
+    const h = pages[id];
+    ok(!SEITEN[id].own && h.includes('<div class="pg-body" data-body') && h.includes('<h2>Ausblick</h2>') && h.indexOf('class="pg-coming"') < h.indexOf('<div class="pg-side">') && !/data-pick|data-prof|data-hover|pg-eigen|pg-later/.test(h) && h.includes(' · Vorschau<'),
+      `${TILES.find((t) => t.id === id)!.name}: Aufbau wie bisher (Kopf mit „Das kommt hier hin“, Ausblick rechts)`);
+  }
 }
 {
   const s = stageOf(pages.uma), t = text(s);
-  ok(UMA_SPECIES.length === 6 && UMA_SPECIES.includes('nippel') && UMA_COLUMNS.join(' · ') === 'Getroffen · Besiegt · Fundort · Mutationen', 'UMA-Dex: Spaltenköpfe „Getroffen · Besiegt · Fundort · Mutationen“, sechs Arten (mit dem Nippelzwicker)');
+  ok(UMA_SPECIES.length === 9 && UMA_SPECIES.includes('nippel') && UMA_COLUMNS.join(' · ') === 'Getroffen · Besiegt · Fundort · Mutationen', 'UMA-Dex: Spaltenköpfe „Getroffen · Besiegt · Fundort · Mutationen“, neun Arten (inkl. Schimmer)');
   ok(UMA_SPECIES.every((sp) => s.includes(`src="${(art.species as Record<string, string>)[sp]}"`) && t.includes(BASE_SPECIES[sp].name)), 'UMA-Dex: jede der sechs echten Arten mit Bild und Namen aus dem Spiel');
-  ok(count(s, /class="pg-alien"/g) === 6 && count(s, new RegExp(`<b>${PLANETS[0].name}</b>`, 'g')) === 6, 'UMA-Dex: Fundort „Moosmond“ bei allen sechs (wahr: dort leben sie)');
-  ok(UMA_SPECIES.every((sp) => t.includes(PARTS[BASE_SPECIES[sp].gives].name)) && count(s, /class="pg-chip"/g) === 6, 'UMA-Dex: Mutation = das Beute-Teil der Art aus data.ts');
+  ok(count(s, /class="pg-alien"/g) === 9 && count(s, new RegExp(`<b>${PLANETS[0].name}</b>`, 'g')) === 9, 'UMA-Dex: Fundort „Moosmond“ bei allen neun (wahr: dort leben sie)');
+  ok(UMA_SPECIES.every((sp) => t.includes(PARTS[BASE_SPECIES[sp].gives].name)) && count(s, /class="pg-chip"/g) === 9, 'UMA-Dex: Mutation = das Beute-Teil der Art aus data.ts');
   const counters = [...s.matchAll(/<small>(Getroffen|Besiegt)<\/small><b>(.*?)<\/b>/g)];
-  ok(counters.length === 12 && counters.every((m) => !/\d/.test(text(m[2])) && m[2].includes('–')), 'UMA-Dex: „Getroffen“ und „Besiegt“ zeigen Striche statt Zahlen');
-  ok(count(pages.uma, /class="pg-uma-head" aria-hidden/g) === 1 && UMA_COLUMNS.every((c) => count(s, new RegExp(`<small>${c}</small>`, 'g')) === 6), 'UMA-Dex: Spaltenköpfe oben (breit) und an jedem Feld (Handy)');
+  ok(counters.length === 18 && counters.every((m) => !/\d/.test(text(m[2])) && m[2].includes('–')), 'UMA-Dex: „Getroffen“ und „Besiegt“ zeigen Striche statt Zahlen');
+  ok(count(pages.uma, /class="pg-uma-head" aria-hidden/g) === 1 && UMA_COLUMNS.every((c) => count(s, new RegExp(`<small>${c}</small>`, 'g')) === 9), 'UMA-Dex: Spaltenköpfe oben (breit) und an jedem Feld (Handy)');
 }
 {
   const s = stageOf(pages.freunde), t = text(s), n = text(pages.freunde);
@@ -102,9 +156,27 @@ ok(new Set(SEITEN_IDS.map((id) => pages[id])).size === 8, 'jede Seite sieht ande
   ok(n.includes('Anmeldung') && s.startsWith('<ol class="pg-ranks">'), 'Rangliste: Hinweis auf die spätere Anmeldung, eine geordnete Liste');
 }
 {
-  const s = stageOf(pages.erfolge), t = text(s);
-  ok(BADGES.length === 6 && count(s, /class="pg-badge"/g) === 6 && count(s, /pg-lockbadge/g) === 6, 'Erfolge: sechs gesperrte Abzeichen mit Schloss');
-  ok(['Erste Landung', 'Fünf Käfer besiegt', 'Geteilt und gewonnen'].every((n) => t.includes(n)) && new Set(BADGES.map((b) => b.name)).size === 6 && BADGES.every((b) => b.text.endsWith('.')), 'Erfolge: Namen, die zum Spiel passen (Erste Landung, Fünf Käfer besiegt, Geteilt und gewonnen …), je ein Satz');
+  // Erfolge: echte Seite mit eigenen Teil (Filter + Liste), kein Vorschau-Blatt mehr
+  const sicht = erfolgeUebersicht(), kopf = erfolgeKopfHtml(sicht, 12345), filter = erfolgeFilterHtml(sicht), top = erfolgeTopHtml(sicht), liste = erfolgeListeHtml(sicht), h = pages.erfolge, txt = text(h);
+  ok(SEITEN.erfolge.own !== undefined && h.includes('data-erf-kopf-host') && h.includes('data-erf-liste') && txt.includes('Erfolge sammeln, Sterne verdienen'), 'Erfolge: echte Seite mit eigenem Kopf- und Listenteil (kein Vorschau-Blatt mehr)');
+  ok(BADGES.length === 6 && BADGES.map((b) => b.name).join('|') === 'Erste Landung|Fünf Käfer besiegt|Geteilt und gewonnen|Frisch geflickt|Alle Arten getroffen|Volle Ausrüstung', 'Erfolge: die alten sechs Abzeichen stehen vorn');
+  ok(sicht.length === 139 && liste.split('class="erf-item').length - 1 === 139 && count(liste, /role="progressbar"/g) === 139 && count(liste, /class="erf-rar"/g) === 139,
+    `Erfolge: ${sicht.length} Einträge, jeder mit Fortschrittsbalken und Seltenheit`);
+  ok(['Gewöhnlich', 'Ungewöhnlich', 'Selten', 'Episch', 'Legendär'].every((n) => liste.includes(n + ' ·')) && liste.includes('+1') && liste.includes('+3') && liste.includes('+5') && liste.includes('+10') && liste.includes('+20'), 'Erfolge: fünf Seltenheiten mit ihren Sternenwerten (1/3/5/10/20)');
+  const cats = ['Alle', 'Allgemein', 'Kampf', 'Überleben', 'Evolution', 'Mutationsmeisterschaft', 'Charaktermeisterschaft', 'Planeten', 'Herausforderungen', 'Geheimnisse'];
+  ok(cats.every((c) => filter.includes(c)) && count(filter, /data-erf-kat=/g) === 10 && ['Alle', 'In Arbeit', 'Geschafft', 'Eingelöst'].every((n) => filter.includes(n)) && count(filter, /data-erf-prog=/g) === 4 && !kopf.includes('data-erf-kat='),
+    'Erfolge: Kategorien und Fortschritt als Leiste über der rechten Liste');
+  ok(/data-erf-sterne[^>]*>12\.345/.test(kopf) && kopf.includes('Alle einlösen') && kopf.includes('geschafft') && kopf.includes('uneingelöst') && kopf.includes('offen') && !kopf.includes('warten') && kopf.includes('Deine Top 3') && count(top, /class="erf-top-item/g) === 3,
+    'Erfolge: echtes Sternenkonto (12.345), Zähler geschafft/uneingelöst/offen, Top 3 links und „Alle einlösen“');
+  ok(count(liste, /data-erf-pin=/g) === sicht.length && /data-erf-pin="[^"]+"[^>]*>☆</.test(liste), 'Erfolge: jeder Eintrag hat einen ☆-Knopf zum Anheften in die Top 3');
+  const nurKampf = erfolgeListeHtml(sicht, 'kampf', 'alle');
+  ok(count(nurKampf, /data-kat="kampf"/g) > 10 && !/data-kat="(planeten|evolution|mutation|geheimnisse|ueberleben|charakter|allgemein|herausforderungen)"/.test(nurKampf), 'Erfolge: Kategorie-Filter zeigt nur die gewählte Kategorie');
+  const sicht2 = sicht.map((x, i) => ({ ...x, fertig: i === 0 ? true : x.fertig, eingeloest: i === 1 ? true : x.eingeloest }));
+  const nurFertig = erfolgeListeHtml(sicht2, 'alle', 'fertig'), nurGeloest = erfolgeListeHtml(sicht2, 'alle', 'eingeloest'), nurOffen = erfolgeListeHtml(sicht2, 'alle', 'offen');
+  ok(nurFertig.includes('data-erf="landung"') && nurFertig.includes('data-erf-claim="landung"') && !nurOffen.includes('data-erf="landung"') && nurGeloest.includes('data-erf="kills5"') && !nurGeloest.includes('data-erf="landung"'),
+    'Erfolge: Fortschritts-Filter trennt offen, geschafft (mit Einlösen-Knopf) und eingelöst');
+  ok(liste.includes('Mutationsmeisterschaft') && count(liste, /data-kat="mutation"/g) === 52 && count(liste, /data-kat="mutation"[\s\S]*?Meister I/gi) >= 16, 'Erfolge: Mutationsmeisterschaft mit je drei Stufen für alle 16 Mutationen');
+  ok(sicht.every((s) => s.ziel >= 1 && s.wert >= 0 && s.wert <= s.ziel && s.anteil >= 0 && s.anteil <= 1 && s.def.sterne >= 1 && s.def.name.length > 0 && s.def.text.length > 0), 'Erfolge: jeder Eintrag hat Ziel, gekappten Fortschritt 0…Ziel, Sterne und Texte');
 }
 {
   const s = stageOf(pages.talente);
@@ -116,10 +188,18 @@ ok(new Set(SEITEN_IDS.map((id) => pages[id])).size === 8, 'jede Seite sieht ande
   ok(/viewBox="0 0 100 100" preserveAspectRatio="none"/.test(s) && count(s, /<li style="--b:/g) === 3, 'Talentbaum: Linien in einem Bild von 100 × 100, drei Äste in der Zeile darunter erklärt');
 }
 {
-  const s = stageOf(pages.punkteshop), t = text(s);
-  ok(PUNKTE_ITEMS.length >= 3 && PUNKTE_ITEMS.length <= 4 && ['Leben', 'Schaden', 'Tempo'].every((n) => PUNKTE_ITEMS.some((i) => i.name === n)) && count(s, /class="pg-item"/g) === PUNKTE_ITEMS.length, `Punkte-Shop: ${PUNKTE_ITEMS.length} Beispielwerte (Leben, Schaden, Tempo …)`);
-  ok(PUNKTE_ITEMS.every((i) => Number.isInteger(i.price) && i.price > 0) && count(s, /<small>Punkte<\/small>/g) === PUNKTE_ITEMS.length && count(s, /data-ghost/g) === PUNKTE_ITEMS.length, 'Punkte-Shop: jeder Preis in Punkten, jede Zeile abgeblendet');
-  ok(t.includes('Dein Stand: 12.345 Punkte') && count(s, /Beispiel/g) === PUNKTE_ITEMS.length, 'Punkte-Shop: der echte Punktestand (mit Tausenderpunkt), die Werte als Beispiel gekennzeichnet');
+  // Sternenshop: echte Seite mit zehn Werten, je zehn Rängen, Sternenpreisen und Kaufen-Knopf
+  const stand = { version: 1 as const, raenge: { ...leereRaenge(), maxHp: 2, schaden: 1 } };
+  const zeilen = shopZeilen(12, stand), kopf = shopKopfHtml(12, zeilen), liste = shopListeHtml(zeilen), h = pages.punkteshop, txt = text(h);
+  ok(SEITEN.punkteshop.own !== undefined && h.includes('data-shp-kopf-host') && h.includes('data-shp-liste') && txt.includes('Sterne aus Erfolgen werden hier zu dauerhaften Werten'), 'Sternenshop: echte Seite mit eigenem Kopf- und Listenteil');
+  ok(PUNKTE_ITEMS.length === 10 && ['Maximale HP', 'Physischer Schaden', 'Intelligenz', 'Beweglichkeit', 'Bewegungstempo', 'Mana', 'Kritische Trefferchance', 'Kritischer Schaden', 'Rüstung', 'Manaregeneration'].every((n) => PUNKTE_ITEMS.some((i) => i.name === n)), 'Sternenshop: alle zehn permanenten Grundwerte');
+  ok(count(liste, /class="shp-item/g) === 10 && count(liste, /class="shp-pips"/g) === 10 && count(liste, /<i class=/g) === 100 && zeilen.every((z) => z.max === 10), 'Sternenshop: zehn Werte mit je zehn Rang-Pips');
+  ok(/data-shp-sterne[^>]*>12</.test(kopf) && kopf.includes('Sterne') && kopf.includes('Ränge <b>3/100</b>'), 'Sternenshop: echtes Sternenkonto (12) und Rang-Übersicht (3/100)');
+  ok(zeilen[0].rang === 2 && zeilen[0].kosten === 3 && zeilen[0].kaufbar && zeilen[1].rang === 1 && zeilen[1].kosten === 2 && zeilen[2].rang === 0 && zeilen[2].kosten === 1, 'Sternenshop: steigende Preise je Rang (Rang 3 kostet 3 ★, Rang 2 kostet 2 ★, Rang 1 kostet 1 ★)');
+  ok(count(liste, /data-shp-kauf=/g) === 10 && liste.includes('data-shp-kauf="maxHp"') && shopZeileHtml(shopZeilen(0, { version: 1, raenge: { ...leereRaenge(), maxHp: 10 } })[0]).includes('Maximalrang') && shopZeileHtml(shopZeilen(0, stand)[2]).includes('disabled'),
+    'Sternenshop: Kaufen-Knöpfe nur wo Sterne reichen, Maximalrang ohne Knopf');
+  ok(['+5 HP pro Rang', '+0,5 Schaden pro Rang', '+0,5 Intelligenz pro Rang', '+0,5 Beweglichkeit pro Rang', '+1 Bewegungstempo pro Rang', '+3 Mana pro Rang', '+0,5 %-Punkte Krit pro Rang', '+1 %-Punkt Krit-Schaden pro Rang', '+0,5 Rüstung pro Rang', '+0,1 Mana/s pro Rang'].every((s) => kopf.includes(s) || liste.includes(s) || text(liste).includes(s)),
+    'Sternenshop: jede Wirkung je Rang steht dran (+5 HP, +0,5 Schaden, +0,5 INT, +0,5 BEW, +1 Tempo, +3 Mana, +0,5 %-Pkt. Krit, +1 %-Pkt. Krit-Schaden, +0,5 Rüstung, +0,1 Mana/s)');
 }
 {
   const s = stageOf(pages.skinshop), t = text(s), n = text(pages.skinshop);
@@ -129,7 +209,7 @@ ok(new Set(SEITEN_IDS.map((id) => pages[id])).size === 8, 'jede Seite sieht ande
 }
 {
   // a name from the player never becomes markup
-  ok(SEITEN_IDS.every((id) => !pages[id].includes('<b>Zora <b>')) && pages.blobs.includes('Zora &lt;b&gt;') && pages.rangliste.includes('Zora &lt;b&gt; (du)'), 'Namen des Spielers kommen nur als Text auf die Seite');
+  ok(SEITEN_IDS.every((id) => !pages[id].includes('<b>Zora <b>')) && pages.rangliste.includes('Zora &lt;b&gt; (du)'), 'Namen des Spielers kommen nur als Text auf die Seite');
 }
 
 // ---------------------------------------------------------------- lobbyseiten.css
@@ -149,7 +229,7 @@ for (const m of stripped.matchAll(/(?:^|[;{\s])animation(?:-name)?\s*:\s*([^;}]+
 const missingAnim = [...usedAnim].filter((a) => !defined.has(a));
 ok(usedAnim.size >= 8 && missingAnim.length === 0, `lobbyseiten.css: alle ${usedAnim.size} benutzten Animationen sind definiert (die der Lobby)` + (missingAnim.length ? ` – fehlt: ${missingAnim.join(', ')}` : ''));
 const setVars = new Set([...(stripped + strip(lobbyCss) + strip(style)).matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
-for (const v of ['--c', '--i', '--b', '--t', '--p', '--l']) setVars.add(v); // set by the pages through style attributes
+for (const v of ['--c', '--i', '--b', '--t', '--p', '--l', '--h', '--hd', '--hh', '--bw', '--bh', '--es', '--k']) setVars.add(v); // set by the pages through style attributes
 const missingVars = [...new Set([...stripped.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]))].filter((v) => !setVars.has(v));
 ok(missingVars.length === 0, 'lobbyseiten.css: alle benutzten Variablen sind irgendwo gesetzt' + (missingVars.length ? ` – fehlt: ${missingVars.join(', ')}` : ''));
 const looped = [...stripped.matchAll(/animation\s*:[^;}]*\binfinite\b[^;}]*/g)];
@@ -216,6 +296,18 @@ const pageOverlay = () => live().find((c) => c.classList.contains('seite'));
 const settle = () => clock.tick(4500);
 const quiet = () => dom.windowListeners('keydown') === 1;
 
+// the 3D preview of the Blobs page without a browser: a renderer and blobs that only count (src/ui/heldenwahl3d.ts)
+const gl3 = { made: 0, renders: 0, disposed: 0, lost: 0, copies: [] as string[], bounces: [] as string[], fail: false };
+usePreviewEnv({
+  gl() {
+    if (gl3.fail) throw new Error('kein WebGL im Test');
+    gl3.made++;
+    return { domElement: new FakeEl('canvas') as never, setPixelRatio() {}, setSize() {}, setClearColor() {}, render() { gl3.renders++; }, dispose() { gl3.disposed++; }, forceContextLoss() { gl3.lost++; } };
+  },
+  blob: (id) => ({ group: new THREE.Group(), update() {}, pop() {}, bounce() { gl3.bounces.push(id); }, poke() {}, surge() {}, dispose() {} }),
+  copy(_from, to) { gl3.copies.push((to as unknown as FakeEl).dataset.pickGl ?? '?'); return true; },
+});
+
 hud.title(); settle();
 ok(!!lobbyOverlay() && hud.lobby.isOpen && quiet(), 'HUD: die Lobby steht (eine Tastenbelegung)');
 hud.lobby.setProfile({ name: 'Zora', level: 3 });
@@ -269,16 +361,129 @@ for (const id of SEITEN_IDS) {
   ok(quiet() && clock.pending === 0, `${tile.name}: danach lauscht nur die Lobby, kein Zeitgeber offen`);
 }
 
+// ---------------------------------------------------------------- Blobs for real: click, key and swipe through the three blobs
+{
+  const stored: string[] = [];
+  const ls = (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage, keepSet = ls.setItem;
+  ls.setItem = (k, v) => { stored.push(`${k}=${v}`); };
+  // the stand-in answers every media query with "yes"; here only the mouse matches, so the page moves as usual (no "less movement")
+  const g = globalThis as unknown as { matchMedia: (q: string) => { matches: boolean } }, keepMedia = g.matchMedia;
+  g.matchMedia = (mq) => ({ matches: !mq.includes('reduced-motion') });
+  const made0 = gl3.made, disposed0 = gl3.disposed, lost0 = gl3.lost;
+  gl3.copies.length = 0; gl3.bounces.length = 0;
+  lobbyOverlay()!.querySelector('[data-tile="blobs"]')!.click();
+  const page = pageOverlay()!;
+  const q = (sel: string) => page.querySelector(sel)!;
+  const shown = () => q('[data-pick]').dataset.hero;
+  const dotOn = () => page.querySelectorAll('[data-pick-to]').findIndex((d) => d.classList.contains('on'));
+  /** chooser and profile both show blob `id`, and only it */
+  const agree = (id: (typeof HERO_IDS)[number]) => {
+    const c = heroCard(HEROES[id]), tt = text(q('[data-prof-traits]').innerHTML);
+    return shown() === id && q('[data-pick-title]').textContent === c.name && q('[data-pick-role]').textContent === c.role && dotOn() === HERO_IDS.indexOf(id)
+      && page.querySelectorAll('[aria-current="true"]').length === 1 && q(`[data-pick-gl="${id}"]`).classList.contains('on') && page.querySelectorAll('.pg-gl.on').length === 1
+      && q('[data-pick-body]').children.length === c.eyes && q('[data-pick]').style.getPropertyValue('--h') === c.colour && q('[data-pick]').style.getPropertyValue('--bw') === String(c.width)
+      && q('[data-prof-name]').textContent === c.name && q('[data-prof-text]').textContent === c.text && q('[data-prof]').style.getPropertyValue('--h') === c.colour
+      && c.stats.every((r) => { const li = q(`[data-prof-stats] [data-stat="${r.key}"]`); return li.querySelector('b')!.textContent === r.text && li.querySelector('i')!.style.getPropertyValue('--k') === r.share.toFixed(3); })
+      && tt.includes(`${c.primary.name} ${c.primary.range} ${c.primary.line}`) && tt.includes(`${c.special.name} ${c.special.line} ${c.special.cost}`) && (c.passive ? tt.includes(`Passiv ${c.passive}`) : !tt.includes('Passiv'))
+      && (q('[data-pick-tags]').textContent!.includes('gewählt') === (id === 'uma'));
+  };
+  ok(gl3.made === made0 + 1 && q('[data-pick]').classList.contains('gl') && agree('uma') && gl3.copies.length > 0 && gl3.copies.every((c) => c === 'uma'),
+    'Blobs live: startet auf dem gewählten Blob (UMA), ein WebGL-Kontext, nur der gezeigte Blob wird gezeichnet');
+  ok(dom.windowListeners('keydown') === 1, 'Blobs live: die Seite lauscht weiter nur einmal auf Tasten (der Rahmen reicht ←/→ an den Wähler)');
+
+  const next = () => q('[data-pick-go="1"]').click(), prev = () => q('[data-pick-go="-1"]').click();
+  audio.played.length = 0; fxCalls.length = 0; gl3.copies.length = 0;
+  next(); clock.tick(100);
+  ok(agree('pip') && audio.played.some((p) => p[0] === 'tap') && audio.played.some((p) => p[0] === 'reveal' && Math.abs(Number(p[2]) - 1.01) < 1e-9)
+    && fxCalls.some((c) => c.name === 'burst' && c.args[2] === HEROES.pip.look.skin && c.args[5] === 'overlay') && gl3.bounces.at(-1) === 'pip' && gl3.copies.length > 0 && gl3.copies.every((c) => c === 'pip'),
+    'Blobs live: › zeigt PIP – Wähler, Punkt, Profil und Besonderheiten wechseln, Klang wie beim Planetenwechsel, Funken in PIPs Farbe, der 3D-Blob hüpft');
+  ok(q('[data-prof]').classList.contains('swap') && q('[data-pick-name]').classList.contains('swap') && q('[data-pick-name]').style.getPropertyValue('--dir') === '1', 'Blobs live: Name und Profil gleiten von der Seite herein, aus der der Blob kommt');
+  next();
+  ok(agree('bork'), 'Blobs live: › › zeigt BORK mit „10 % weniger Schaden“ als Passiv');
+  next();
+  ok(agree('uma'), 'Blobs live: › nach BORK geht rundherum zu UMA');
+  prev();
+  ok(agree('bork') && q('[data-pick-name]').style.getPropertyValue('--dir') === '-1', 'Blobs live: ‹ vor UMA geht rundherum zu BORK');
+  dom.press('ArrowRight');
+  ok(agree('uma'), 'Blobs live: → zeigt den nächsten Blob');
+  dom.press('ArrowLeft'); dom.press('ArrowLeft');
+  ok(agree('pip'), 'Blobs live: ← ← zeigt die vorigen Blobs');
+  dom.press('ArrowLeft', dom.body, { ctrlKey: true }); dom.press('ArrowRight', new FakeEl('input'));
+  ok(agree('pip'), 'Blobs live: Pfeiltasten mit Strg und in einem fremden Feld (KI-Chat) tun nichts');
+  page.querySelectorAll('[data-pick-to]')[2].click();
+  ok(agree('bork'), 'Blobs live: Punkt 3 springt zu BORK');
+  const n = audio.played.filter((p) => p[0] === 'reveal').length, hops = gl3.bounces.length;
+  page.querySelectorAll('[data-pick-to]')[2].click();
+  ok(agree('bork') && audio.played.filter((p) => p[0] === 'reveal').length === n && gl3.bounces.length === hops + 1, 'Blobs live: derselbe Punkt noch einmal wechselt nichts, der Blob hüpft nur');
+
+  const pic = q('.pg-hero');
+  const swipe = (on: FakeEl, dx: number, dy: number) => {
+    on.dispatchEvent(new FakeEvent('pointerdown', { pointerId: 7, pointerType: 'touch', clientX: 200, clientY: 100 }));
+    on.dispatchEvent(new FakeEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: 200 + dx, clientY: 100 + dy }));
+  };
+  swipe(pic, -120, 6);
+  ok(agree('uma'), 'Blobs live: nach links wischen zeigt den nächsten Blob (BORK → UMA)');
+  swipe(pic, 120, -4);
+  ok(agree('bork'), 'Blobs live: nach rechts wischen zeigt den vorigen Blob (UMA → BORK)');
+  swipe(pic, 12, 0); swipe(pic, -24, 160);
+  ok(agree('bork'), 'Blobs live: ein kurzes Ziehen oder ein senkrechtes Wischen (Seite scrollen) wechselt nicht');
+  const hops2 = gl3.bounces.length;
+  swipe(pic, 0, 0);
+  ok(agree('bork') && gl3.bounces.length === hops2 + 1, 'Blobs live: ein Tipp auf den Blob lässt ihn hüpfen');
+  swipe(q('[data-pick-go="1"]'), -120, 0);
+  ok(agree('bork'), 'Blobs live: ein Wisch, der auf einem Pfeil beginnt, ist nur der Klick des Pfeils');
+  const nHover = audio.played.length;
+  q('[data-pick-go="1"]').dispatchEvent(new FakeEvent('pointerover', { pointerType: 'mouse' }));
+  ok(audio.played.length === nHover + 1 && audio.played[nHover][0] === 'tap' && fxCalls.at(-1)!.name === 'flash' && fxCalls.at(-1)!.args[4] === '#b8fff0', 'Blobs live: die Maus über einem Pfeil tickt leise und leuchtet (wie in der Lobby)');
+  ok(stored.length === 0 && pageOverlay() === page && !events.includes('start'), 'Blobs live: Durchklicken wählt nichts für den Lauf und startet nichts (gewählt wird nach „Starten“)');
+
+  const renders = gl3.renders;
+  dom.press('Escape');
+  ok(!!lobbyOverlay() && page.classList.contains('leave') && gl3.disposed === disposed0 + 1 && gl3.lost === lost0 + 1, 'Blobs live: Esc führt zurück, die 3D-Vorschau gibt Renderer und Kontext frei');
+  settle();
+  ok(gl3.renders === renders && quiet() && clock.pending === 0, 'Blobs live: danach wird nichts mehr gezeichnet, nichts lauscht, kein Zeitgeber offen');
+
+  // without WebGL: the CSS blob, everything else works the same
+  gl3.fail = true;
+  const warned: string[] = [], keepWarn = console.warn;
+  console.warn = (...a: unknown[]) => { warned.push(String(a[0])); };
+  lobbyOverlay()!.querySelector('[data-tile="blobs"]')!.click();
+  console.warn = keepWarn;
+  const p2 = pageOverlay()!;
+  ok(warned.length === 1 && !p2.querySelector('[data-pick]')!.classList.contains('gl') && p2.querySelector('[data-pick-body]')!.children.length === 1, 'Blobs ohne WebGL: der CSS-Blob steht (UMA mit einem Auge)');
+  p2.querySelector('[data-pick-go="1"]')!.click();
+  ok(p2.querySelector('[data-pick]')!.dataset.hero === 'pip' && p2.querySelector('[data-pick-body]')!.children.length === 2 && p2.querySelector('[data-pick-pic]')!.classList.contains('swap')
+    && p2.querySelector('[data-prof-name]')!.textContent === 'PIP', 'Blobs ohne WebGL: › zeigt PIP als CSS-Blob (zwei Augen, schmaler), das Profil folgt');
+  p2.querySelector('.pg-down')!.click(); settle();
+  ok(quiet() && clock.pending === 0 && !!lobbyOverlay(), 'Blobs ohne WebGL: zurück in die Lobby, nichts bleibt offen');
+  const lobby = lobbyOverlay()!;
+  ok(!lobby.querySelector('[data-go]') && !lobby.querySelector('.lob-route') && !!lobby.querySelector('[data-lob="planet"]'), 'Nach der Blob-Vorschau: die Lobby steht in der Planetenübersicht ohne Stationen');
+  lobby.querySelector('.lob-planet')!.click();
+  ok(lobby.dataset.view === 'planet' && !!lobby.querySelector('.lob-route') && lobby.querySelectorAll('[data-lob="station"]').length === 7, 'Planet geöffnet: Stationen auf dem Ring erscheinen');
+  lobby.querySelector('[data-go]')!.click();
+  ok(!!lobby.querySelector('.sw-sheet') && !lobby.querySelector('.hw-sheet') && !events.includes('start'), 'Nach der Blob-Vorschau öffnet Starten zuerst die Stationsauswahl');
+  dom.press('Escape');
+  ok(!lobby.querySelector('.sw-sheet') && lobbyOverlay() === lobby && quiet() && !events.includes('start'), 'Esc kehrt zur selben Lobby zurück, ohne den Lauf zu starten');
+  gl3.fail = false;
+  ls.setItem = keepSet;
+  g.matchMedia = keepMedia;
+}
+
 // the wallet and the name on the pages are the player's own
 hud.lobby.setProfile({ name: 'Zora', level: 3 });
+// the Sternenshop reads the star wallet (freischalt.punkte) directly
+gibSterne(70);
 lobbyOverlay()!.querySelector('[data-tile="punkteshop"]')!.click();
-ok(text(pageOverlay()!.querySelector('.pg-stage')!.innerHTML ?? '').includes('Dein Stand: 70 Punkte'), 'Punkte-Shop über das HUD: der Stand der Lobby (70 Punkte)');
+ok(text(pageOverlay()!.querySelector('[data-shp-kopf-host]')!.innerHTML ?? '').includes('70') && text(pageOverlay()!.querySelector('[data-shp-kopf-host]')!.innerHTML).includes('Sterne'), 'Sternenshop über das HUD: das Sternenkonto der Lobby (70 Sterne)');
+// kaufen im echten Shop: ein Rang kostet 1 Stern
+pageOverlay()!.querySelector('[data-shp-kauf="maxHp"]')!.click();
+ok(text(pageOverlay()!.querySelector('[data-shp-kopf-host]')!.innerHTML).includes('69') && pageOverlay()!.querySelector('[data-shop="maxHp"]')!.dataset.rang === '1', 'Sternenshop live: Kauf Rang 1 (Maximale HP) kostet 1 Stern (70 → 69), Rang wird 1/10');
 pageOverlay()!.querySelector('.pg-back')!.click(); settle();
 lobbyOverlay()!.querySelector('[data-tile="skinshop"]')!.click();
 ok(text(pageOverlay()!.querySelector('.pg-stage')!.innerHTML ?? '').includes('Dein Stand: 5 Kristalle'), 'Skin-Shop über das HUD: der Stand der Lobby (5 Kristalle)');
 
 // the lobby's own tiles still do what they did; "Starten" from a page is not possible (no such button)
-ok(!pageOverlay()!.querySelector('[data-go]'), 'auf den Seiten gibt es kein „Starten“');
+ok(!pageOverlay()!.querySelector('[data-go]') && !pageOverlay()!.querySelector('[data-sw-go]') && !pageOverlay()!.querySelector('[data-hw-go]'), 'auf den Seiten gibt es weder Starten noch Weiter oder Los für einen Lauf');
 pageOverlay()!.querySelector('.pg-down')!.click(); settle();
 lobbyOverlay()!.querySelector('[data-tile="hilfe"]')!.click();
 ok(!!live().find((c) => c.classList.contains('sheet')) && !pageOverlay(), 'Hilfe öffnet weiter ihr Blatt, nicht eine Vorschau-Seite');
@@ -302,7 +507,7 @@ ok(live().length === 0 && dom.windowListeners('keydown') === 0 && clock.pending 
   const stop = mountSeite(box, 'erfolge', { audio: audio as never, fx: fx as never, art: art as never, state, back: () => { backs++; } });
   box.querySelector('.pg-back')!.click(); box.querySelector('.pg-down')!.click(); dom.press('Escape');
   ok(backs === 1, 'mountSeite: das Zurück läuft nur einmal, auch bei mehreren Wegen kurz nacheinander');
-  box.querySelector('.pg-badge')!.dispatchEvent(new FakeEvent('pointerover', { pointerType: 'mouse' }));
+  box.querySelector('.erf-chip')!.dispatchEvent(new FakeEvent('pointerover', { pointerType: 'mouse' }));
   stop();
   ok(dom.windowListeners('keydown') === 0 && clock.pending === 0, 'mountSeite: stop() räumt Tastenbelegung und Zeitgeber weg');
 }
